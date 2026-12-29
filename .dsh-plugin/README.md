@@ -13,10 +13,11 @@ A dsh plugin bundle with the four nanolize skills (`nanolize`, `nanolize-run`,
 
 ## Install
 
-From the nanolize repository (pin a commit; `path:` names this directory inside it):
+From the nanolize repository (replace `main` with a commit hash to pin a release;
+`path:` names this directory inside it):
 
 ```bash
-dsh plugin --profile web add 'git+https://github.com/NVlabs/nanolize.git#<commit>&path:/.dsh-plugin'
+dsh plugin --profile web add 'git+https://github.com/NVlabs/nanolize.git#main&path:/.dsh-plugin'
 ```
 
 Or from a checkout of the repository:

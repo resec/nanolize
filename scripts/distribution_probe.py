@@ -43,6 +43,7 @@ EXPECTED_TOOLS = {
 }
 EXPECTED_ASSETS = {"viewer.html", "viewer.css", "viewer.js", "planner.js", "execution.js",
                    "function-tree.js", "tree-layout.js", "understanding-graph.js", "workflow.json",
+                   "i18n.js", "zh-CN.js", "zh-CN-server.js",
                    "report.js", "report.css", "planner-theme.css", "progressive-graph.js", "semantic-zoom.js",
                    "run-dashboard.html", "run-dashboard.css", "run-dashboard.js",
                    "run-graph.js", "run-flow.js", "run-flow.css",
@@ -230,6 +231,16 @@ def main(argv=None):
             "Packaged Pi package does not declare the plugin's skills and its extension")
     for name in EXPECTED_ASSETS:
         require(resources.files("nanolize").joinpath("assets", name).is_file(), "Wheel is missing asset: " + name)
+    dsh = json.loads((plugin / ".dsh-plugin/package.json").read_text())
+    require(dsh.get("name") == "dsh-nanolize" and isinstance(dsh.get("version"), str)
+            and dsh.get("dsh", {}).get("bundle", {}).get("patch") == "./cordis.patch.yml"
+            and (plugin / ".dsh-plugin/index.js").is_file()
+            and (plugin / ".dsh-plugin/cordis.patch.yml").is_file(),
+            "Packaged DSH plugin bundle is incomplete")
+    def _tree(root):
+        return {path.relative_to(root).as_posix(): path.read_bytes() for path in root.rglob("*") if path.is_file()}
+    require(_tree(plugin / ".dsh-plugin/skills") == _tree(plugin / "nanolize/skills"),
+            "Packaged DSH plugin skills differ from nanolize/skills")
     for name in EXPECTED_RUNNERS:  # the adapters a job names as python -m nanolize.runners.<name>
         require(resources.files("nanolize").joinpath("runners", name + ".py").is_file()
                 and callable(getattr(import_module("nanolize.runners." + name), "main", None)),

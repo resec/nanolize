@@ -16,7 +16,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PLUGIN_DIRECTORIES = (".antigravity-plugin", ".codex-plugin", ".claude-plugin", ".pi", "nanolize/skills")
+PLUGIN_DIRECTORIES = (".antigravity-plugin", ".codex-plugin", ".claude-plugin", ".dsh-plugin", ".pi", "nanolize/skills")
 PLUGIN_FILES = (
     ".agents/plugins/marketplace.json",
     "mcp_config.json", "package.json",
@@ -78,6 +78,8 @@ def build_plugin(root, output, version):
                 "package.json", ".pi/extensions/nanolize.ts",
                 ".codex-plugin/plugin.json", ".codex-plugin/mcp.json",
                 ".claude-plugin/plugin.json", "nanolize/skills/simplify-code/SKILL.md",
+                ".dsh-plugin/package.json", ".dsh-plugin/index.js", ".dsh-plugin/cordis.patch.yml",
+                ".dsh-plugin/skills/simplify-code/SKILL.md",
                 "scripts/plugin_mcp_launcher.py", "LICENSE"}
     if not required <= {p.relative_to(root).as_posix() for p in files}:
         raise ValueError("Plugin inputs are incomplete")
