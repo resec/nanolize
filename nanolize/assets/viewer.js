@@ -3,8 +3,27 @@
 
 (function () {
   "use strict";
+  // A phrase in the page's language: NanolizeI18n.T when the page carries the runtime, else the English
+  // template with its {name} slots filled (tests run without the runtime).
+  const say = (text, values) => {
+    const i18n = typeof NanolizeI18n !== "undefined" ? NanolizeI18n : null;
+    if (i18n && typeof i18n.T === "function") return i18n.T(text, values);
+    return values ? text.replace(/\{(\w+)\}/g, (slot, key) => Object.prototype.hasOwnProperty.call(values, key) ? String(values[key]) : slot) : text;
+  };
+  const counted = (n, one, many) => say(n === 1 ? "{n} " + one : "{n} " + many, {n});
   const payload = JSON.parse(document.getElementById("nanolize-data").textContent);
   const original = payload.plan, verification = payload.verification;
+  // The page language the advice agent is asked in ("en" or "zh-CN"); the script's own dictionary.
+  function pageLanguage() {
+    try {
+      if (typeof NanolizeI18n !== "undefined" && NanolizeI18n && NanolizeI18n.getLocale) {
+        const said = NanolizeI18n.getLocale();
+        if (said === "zh-CN" || said === "en") return said;
+      }
+    } catch (_) { /* no runtime on the page */ }
+    const lang = typeof document !== "undefined" && document.documentElement ? document.documentElement.lang : "en";
+    return lang === "zh-CN" ? "zh-CN" : "en";
+  }
   /* ------------------------------ the review of a product manifest ------------------------------
      A manifest that declares a product has no selection: what its commands render is the contract, its
      capability tree is generated (one root and one capability for each unit) and reviewed by nobody, and its job
@@ -62,7 +81,7 @@
     byId("project-name").textContent = original.name || "Product contract";
     byId("project-goal").textContent = original.goal || "";
     byId("snapshot-label").textContent = typeof original.git_head === "string" && /^[a-fA-F0-9]{40,64}$/.test(original.git_head)
-      ? "Snapshot " + original.git_head.slice(0, 10) : "Local source snapshot";
+      ? say("Snapshot {id}", {id: original.git_head.slice(0, 10)}) : say("Local source snapshot");
     byId("workflow-heading").textContent = "Product contract";
     const lead = byId("workflow-description");
     lead.textContent = "This run needs no selection. What these commands render is the contract: the original’s renders are frozen as the reference, and a candidate has to render the same.";
@@ -235,16 +254,16 @@
     const adviceList = element("div", {class: "advice-ways", role: "group", "aria-label": "The agent’s advice"});
     adviceHead.append(flipLabel, again);
     let advised = null, advising = false, adviceStarted = 0, adviceTick = 0;
-    const waitingWords = () => "The agent is reading the repository… " + Math.round((Date.now() - adviceStarted) / 1000) + " s";
+    const waitingWords = () => say("The agent is reading the repository… {seconds} s", {seconds: Math.round((Date.now() - adviceStarted) / 1000)});
     /* Capabilities the service did not keep as the original's although the agent listed them (review_chat: unkept):
        their files name code that the selection drops, and kept code is never edited. In a few words, and in a sentence. */
     const unkeptWords = listed => {
       const items = (Array.isArray(listed) ? listed : []).filter(item => item && nodes.has(item.capability));
       if (!items.length) return null;
       const named = id => (nodes.get(id) || {}).label || id, some = ids => { const all = (ids || []).map(named); return all.slice(0, 3).join(", ") + (all.length > 3 ? " and " + (all.length - 3) + " more" : ""); };
-      return {short: "Not kept as the original’s: " + items.map(item => named(item.capability)).join(", "),
-        why: items.map(item => named(item.capability) + " names code of " + (some(item.names) || "what this selection drops")).join("; ")
-          + ". Kept code is never edited, so its files would name files that are not there: an author rewrites it for this selection instead."};
+      return {short: say("Not kept as the original’s: {names}", {names: items.map(item => named(item.capability)).join(", ")}),
+        why: items.map(item => say("{name} names code of {dropped}", {name: named(item.capability), dropped: some(item.names) || say("what this selection drops")})).join("; ")
+          + say(". Kept code is never edited, so its files would name files that are not there: an author rewrites it for this selection instead.")};
     };
     function showAdvice() {
       again.hidden = !(flip.checked && advised && !advising);
@@ -257,8 +276,8 @@
       adviceNote.textContent = "";
       const now = selectionPayload();
       for (const option of advised.options) {
-        const counts = ["Selects " + count(option.kept) + " of " + count(option.of), typeof option.share === "number" ? percent(option.share) + "% of the code" : "",
-          option.held ? count(option.held) + " kept" : ""].filter(Boolean).join(" · ");
+        const counts = [say("Selects {kept} of {of}", {kept: count(option.kept), of: count(option.of)}), typeof option.share === "number" ? say("{percent}% of the code", {percent: percent(option.share)}) : "",
+          option.held ? say("{n} kept", {n: count(option.held)}) : ""].filter(Boolean).join(" · ");
         const card = element("button", {type: "button", class: "advice-way", "aria-pressed": String(globalThis.NanolizeCapabilityExecution.sameSelection(option.selection, now))});
         card.append(element("strong", {}, option.title), element("span", {class: "advice-when"}, option.when),
           element("span", {class: "advice-summary"}, option.summary), element("small", {class: option.held ? "has-kept" : ""}, counts));
@@ -266,7 +285,7 @@
         const off = unkeptWords(option.unkept);
         if (off) card.append(element("small", {class: "advice-unkept", title: off.why}, off.short));
         card.addEventListener("click", () => {
-          if (applySelection(option.selection, "“" + option.title + "” is selected. Adjust it on the map before Submit.")) refreshWays();
+          if (applySelection(option.selection, say("“{title}” is selected. Adjust it on the map before Submit.", {title: option.title}))) refreshWays();
         });
         adviceList.append(card);
         waysShown.push([card, option.selection]);
@@ -276,7 +295,7 @@
       if (!client || advising) return;
       advising = true; adviceStarted = Date.now(); adviceTick = setInterval(() => { if (advising) adviceNote.textContent = waitingWords(); }, 1000);
       showAdvice();
-      const answer = await client.advice({locked: requested.locked, excluded: requested.excluded, carried: requested.carried}, "en", more);
+      const answer = await client.advice({locked: requested.locked, excluded: requested.excluded, carried: requested.carried}, pageLanguage(), more);
       clearInterval(adviceTick); advising = false;
       if (answer.status === "done") advised = answer;
       showAdvice();
@@ -390,9 +409,9 @@
           if (!equal(requested.locked, sent.locked) || !equal(requested.excluded, sent.excluded) || !equal(requested.carried, sent.carried)) refused = "the selection was changed on the page while the agent was thinking. Ask again if you still want the change.";
           else try { replan(next); } catch (error) { refused = error.message; }
           if (refused) {
-            shown = say("note", "Not applied: " + refused);
+            shown = say("note", say("Not applied: {refused}", {refused}));
             // Reserve room in history for the refusal; the displayed answer stays complete.
-            const note = "\n[The page did not apply this selection: " + [...refused].slice(0, 1000).join("") + "]";
+            const note = "\n" + say("[The page did not apply this selection: {list}]", {list: [...refused].slice(0, 1000).join("")});
             feedback += note;
           } else {
             applied = update({locked: next.locked, excluded: next.excluded, carried: next.carried}, "The agent changed your selection. Confirm or adjust it in the chat.");
@@ -403,24 +422,24 @@
         if (off) {
           const note = say("note", off.short + ". " + off.why, shown);
           shown ||= note;
-          feedback += "\n[The page did not keep these as the original's: " + [...off.why].slice(0, 600).join("") + "]";
+          feedback += "\n" + say("[The page did not keep these as the original's: {list}]", {list: [...off.why].slice(0, 600).join("")});
         }
         const unknownView = view != null && view !== "overview" && !nodes.has(view);
         if (unknownView) {
-          const note = say("note", "Could not show " + view + " on the graph.", shown);
+          const note = say("note", say("Could not show {view} on the graph.", {view}), shown);
           shown ||= note;
         } else if (view != null && (navigating || unseen)) {
           const note = say("note", unseen ? "View unchanged: the graph was not on screen. Ask again to see it."
             : "View unchanged: you are navigating the graph. Ask again when you are ready.", shown);
           shown ||= note;
-          feedback += unseen ? "\n[The page did not move the graph because it was not on screen.]"
-            : "\n[The page did not move the graph because the person was navigating it.]";
+          feedback += unseen ? "\n" + say("[The page did not move the graph because it was not on screen.]")
+            : "\n" + say("[The page did not move the graph because the person was navigating it.]");
         }
         if (feedback) answer.text = [...answer.text].slice(0, MAX_TEXT - [...feedback].length).join("") + feedback;
         say("assistant", result.reply, shown);
         // What the page now keeps, by its own count, stays in the conversation below the agent's words.
         if (applied) log.append(element("p", {class: "chat-applied"},
-          "Selection updated · " + $("kept-value").textContent + " " + $("total-value").textContent.trim() + " capabilities selected"));
+          say("Selection updated · {kept} {totals} capabilities selected", {kept: $("kept-value").textContent, totals: $("total-value").textContent.trim()})));
         if (view === "overview" && !navigating && !unseen) focusScope("");
         else if (view != null && !unknownView && !navigating && !unseen) {
           focusScope(view);
@@ -535,8 +554,8 @@
     const mine = new Set(keptByReader(id).members), carried = requested.carried.filter(member => !mine.has(member));
     const label = nodes.get(id).label;
     update({carried: on ? [...carried, ...mine] : carried}, on
-      ? "“" + label + "” is kept as the original’s: no author rewrites it, and it counts on neither side of the size figure."
-      : "“" + label + "” is rewritten again.");
+      ? say("“{label}” is kept as the original’s: no author rewrites it, and it counts on neither side of the size figure.", {label})
+      : say("“{label}” is rewritten again.", {label}));
   }
   function pin(id) {
     if (!explicitScope) return;
@@ -552,7 +571,7 @@
     const excluded = requested.excluded.filter(exclusion =>
       ![...graph.removeClosure([exclusion])].some(item => protectedNodes.has(item))
     );
-    update({locked: [...locked], excluded}, "Pinned “" + nodes.get(id).label + "” with its required dependencies.");
+    update({locked: [...locked], excluded}, say("Pinned “{label}” with its required dependencies.", {label: nodes.get(id).label}));
   }
   function groupSummary(id) {
     return progressive.summarize(planned(), hierarchy, id, current.selection.kept, requested.locked);
@@ -562,17 +581,17 @@
     try {
       const next = progressive.selectGroup(original, hierarchy, requested, id, keep, engine);
       const protectedCount = next.protectedCount;
-      let explanation = (keep ? "Selected " : "Removed optional features from ") + "“" + nodes.get(id).label + "”.";
-      if (!keep && protectedCount) explanation += " " + protectedCount + " core or pinned capabilities remain selected.";
-      if (next.affectedOutside.length) explanation += " Dependency rules also change " + next.affectedOutside.length + " capabilities outside this group.";
+      let explanation = say(keep ? "Selected “{label}”." : "Removed optional features from “{label}”.", {label: nodes.get(id).label});
+      if (!keep && protectedCount) explanation += say(" {n} core or pinned capabilities remain selected.", {n: protectedCount});
+      if (next.affectedOutside.length) explanation += say(" Dependency rules also change {n} capabilities outside this group.", {n: next.affectedOutside.length});
       const before = new Set(current.selection.kept);
       if (!update({locked: next.locked, excluded: next.excluded}, explanation) || keep || !hasUnderstanding) return;
       // Said at once: what is still kept and references what was just left out (the list above the tree has each).
       const kept = new Set(current.selection.kept);
       const pointing = new Set(graphView.brokenReferences(relationships, kept)
         .filter(row => before.has(row.target)).map(row => row.source));
-      if (pointing.size) message(explanation + " " + pointing.size + (pointing.size === 1 ? " kept capability still references" : " kept capabilities still reference") +
-        " what was left out; the list above the tree names " + (pointing.size === 1 ? "it." : "them."));
+      if (pointing.size) message(explanation + (pointing.size === 1 ? say(" 1 kept capability still references what was left out; the list above the tree names it.")
+        : say(" {n} kept capabilities still reference what was left out; the list above the tree names them.", {n: pointing.size})));
     } catch (error) { message(error.message); render(); }
   }
   function childModules(id) {
@@ -647,7 +666,7 @@
       ? "Search reveals matching paths. Your open branches and scope choices are preserved."
       : payload.report ? "Click a node to expand or collapse its branch and inspect recorded evidence. Scope is read-only."
       : "Click a node to expand or collapse its branch. Use checkboxes to choose your scope.";
-    $("semantic-depth").textContent = atOverview ? "Overview" : expanded.size + " open branches";
+    $("semantic-depth").textContent = atOverview ? say("Overview") : say("{n} open branches", {n: expanded.size});
   }
 
   let treeGeometry, treeZoom = 1, treeOffset = {x: 0, y: 0}, needsTreeFit = true;
@@ -858,7 +877,7 @@
       if (id === projectId) {
         item.append(element("span", {class: "project-kicker"}, "PROJECT SCOPE"),
           element("span", {class: "project-title"}, original.name || "Capability map"),
-          element("span", {class: "project-meta"}, current.selection.kept.length + " / " + capabilityCount + " capabilities retained"));
+          element("span", {class: "project-meta"}, say("{kept} / {total} capabilities retained", {kept: current.selection.kept.length, total: capabilityCount})));
         stage.append(item); continue;
       }
       const node = nodes.get(id), kept = selected.has(selectionId(id)), pinned = requested.locked.includes(id);
@@ -875,7 +894,7 @@
         (position.parent === null && kept ? " root-capability" : "") +
         ((viewMode === "graph" ? selectionId(activeId) : activeId) === id ? " inspected" : "") + (matching.has(id) ? "" : " is-context"), "data-capability-id": id});
       const top = element("div", {class: "node-top"});
-      const checkbox = element("input", {type: "checkbox", class: "node-check", "aria-label": "Keep " + node.label,
+      const checkbox = element("input", {type: "checkbox", class: "node-check", "aria-label": say("Keep {name}", {name: node.label}),
         "data-focus-key": id + ":keep"});
       checkbox.checked = summaryState?.checked ?? kept;
       checkbox.indeterminate = Boolean(summaryState?.indeterminate);
@@ -886,17 +905,17 @@
         ? "Historical selection; generate a current graph review to change it" : "Foundation, pinned feature, or dependency required by another selected feature";
       checkbox.addEventListener("change", () => chooseGroup(id, checkbox.checked));
       const label = element("button", {type: "button", class: "node-label-button", "data-focus-key": id + ":inspect",
-        "aria-label": "Inspect " + node.label, title: node.label});
+        "aria-label": say("Inspect {name}", {name: node.label}), title: node.label});
       label.append(element("span", {class: "node-label"}, node.label));
       if (canDrill(id)) label.setAttribute("aria-expanded", String(expanded.has(id)));
       label.addEventListener("click", () => toggleBranch(id));
       if (!node.detail) top.append(checkbox);
       top.append(label); row.append(top);
       const summary = node.description || ((node.depends_on || []).length
-        ? "Requires " + node.depends_on.map(dep => nodes.get(dep).label).join(", ") : "Part of the project workflow");
+        ? say("Requires {names}", {names: node.depends_on.map(dep => nodes.get(dep).label).join(", ")}) : say("Part of the project workflow"));
       row.append(element("div", {class: "node-summary", title: summary}, summary));
       if (isGroup) row.append(element("div", {class: "group-selection", "data-group-selection": id},
-        summaryState.kept + " / " + summaryState.total + " selected · " + summaryState.descendantCount + " nested modules"));
+        say("{kept} / {total} selected · {nested} nested modules", {kept: summaryState.kept, total: summaryState.total, nested: summaryState.descendantCount})));
       const footer = element("div", {class: "node-footer"});
       // What is kept as the original's of this capability (its own files; a group's count is its whole branch's).
       const keptHere = node.detail || !keptNow ? null : keptNow.capabilities.get(id), keptFiles = tokenBudget && summaryState?.carriedFiles || 0;
@@ -920,26 +939,27 @@
         metrics.append(element("span", {class: "verification-dot " + status.color,
           title: status.text, role: "img", "aria-label": status.text}));
       }
-      const sizeText = node.detail ? "Follows module" : mappedSize(summaryState) == null ? "Unmapped " + unit
-        : count(mappedSize(summaryState)) + (isGroup ? " group " : " ") + (tokenBudget ? "source tokens" : "LOC");
+      const sizeText = node.detail ? say("Follows module") : mappedSize(summaryState) == null ? say("Unmapped {unit}", {unit})
+        : isGroup ? say("{n} group {unit}", {n: count(mappedSize(summaryState)), unit: tokenBudget ? say("source tokens") : "LOC"})
+          : say("{n} {unit}", {n: count(mappedSize(summaryState)), unit: tokenBudget ? say("source tokens") : "LOC"});
       // A file kept as the original's is measured on neither side, so it adds no token here. Before, a capability
       // whose every file is kept read "0 source tokens" without a word; now the card says how many files are kept.
-      const keptText = !keptFiles ? "" : count(keptFiles) + (keptFiles === 1 ? " file" : " files") + " kept as the original’s";
-      metrics.append(element("span", {class: "node-lines" + (keptFiles ? " has-kept" : ""),
-        title: node.detail ? "Follows the owning module; no independent source cost or check result" : "Mapped original source in this group; shared files count once within the group. Groups may overlap." +
+      const keptText = !keptFiles ? "" : say(keptFiles === 1 ? "1 file kept as the original’s" : "{n} files kept as the original’s", {n: count(keptFiles)});
+      const sizeTitle = node.detail ? say("Follows the owning module; no independent source cost or check result")
+        : say("Mapped original source in this group; shared files count once within the group. Groups may overlap.{indexed}{kept}{dropped}", {
           // Of the capability's own files; a group's figure is its whole branch, which the count is not about.
-          (hasUnderstanding && !isGroup && graphView.indexedSummary(understanding, id) ? " " + graphView.indexedSummary(understanding, id) + "." : "") +
-          (keptFiles ? " " + keptText + ", byte for byte: no author rewrites them, and they count on neither side of the size figure"
-            + (keptHere?.why ? " (" + keptHere.why + ")" : "") + "." : "") +
-          (keptHere?.dropped ? " Not in this edition: it cannot be verified on this machine" + (keptHere.dropped.why ? " (" + keptHere.dropped.why + ")" : "") + "." : "")},
+          indexed: hasUnderstanding && !isGroup && graphView.indexedSummary(understanding, id) ? " " + graphView.indexedSummary(understanding, id) + "." : "",
+          kept: keptFiles ? say(" {text}, byte for byte: no author rewrites them, and they count on neither side of the size figure{why}.", {text: keptText, why: keptHere?.why ? " (" + keptHere.why + ")" : ""}) : "",
+          dropped: keptHere?.dropped ? say(" Not in this edition: it cannot be verified on this machine{why}.", {why: keptHere.dropped.why ? " (" + keptHere.dropped.why + ")" : ""}) : ""});
+      metrics.append(element("span", {class: "node-lines" + (keptFiles ? " has-kept" : ""), title: sizeTitle},
         !keptFiles ? sizeText : mappedSize(summaryState) === 0 ? keptText : sizeText + " + " + keptText));
       footer.append(stateBadge, metrics);
       row.append(footer); item.append(row);
       if (canDrill(id)) {
         const drill = element("button", {type: "button", class: "node-drill", "data-expand-node": id,
-          "aria-expanded": String(expanded.has(id)), "aria-label": (expanded.has(id) ? "Collapse " : "Expand ") + node.label,
+          "aria-expanded": String(expanded.has(id)), "aria-label": expanded.has(id) ? say("Collapse {name}", {name: node.label}) : say("Expand {name}", {name: node.label}),
           "data-focus-key": id + ":drill"},
-          expanded.has(id) ? "− Collapse branch" : "+ Expand " + (childModules(id).length ? "modules" : "steps"));
+          expanded.has(id) ? say("− Collapse branch") : childModules(id).length ? say("+ Expand modules") : say("+ Expand steps"));
         drill.addEventListener("click", () => toggleBranch(id)); row.append(drill);
       }
       stage.append(item);
@@ -951,10 +971,10 @@
     }
     else applyCamera(previousCamera || fitCamera());
     const shown = treeGeometry.nodes.length - Number(hasProjectRoot);
-    $("tree-map-summary").textContent = (search ? "Search: " + currentFrame.total + (currentFrame.total === 1 ? " match · " : " matches · ") : showAll ? "Full view: " : "Tree: ") +
-      shown + " visible nodes · " + capabilityCount + " total modules" +
-      (viewMode === "graph" ? " · " + visibleLinks.length + " relationship summaries" : "") +
-      (payload.report ? " · Frozen scope" : " · Hidden nodes keep their choices");
+    $("tree-map-summary").textContent = (search ? say("Search: {n}{suffix}", {n: currentFrame.total, suffix: currentFrame.total === 1 ? say(" match · ") : say(" matches · ")}) : showAll ? say("Full view: ") : say("Tree: ")) +
+      say("{shown} visible nodes · {modules} total modules{links}{scope}", {shown, modules: capabilityCount,
+        links: viewMode === "graph" ? say(" · {n} relationship summaries", {n: visibleLinks.length}) : "",
+        scope: payload.report ? say(" · Frozen scope") : say(" · Hidden nodes keep their choices")});
     if (focusKey) {
       const replacement = [...viewport.querySelectorAll("[data-focus-key]")].find(item => item.dataset.focusKey === focusKey);
       if (replacement) replacement.focus({preventScroll: true});
@@ -1069,38 +1089,40 @@
       actions.append(pinButton, excludeButton, keepButton(node.id));
     }
     const content = $("detail-content"); content.replaceChildren();
-    let why = node.detail ? "This function follows “" + owner.label + "” in the selected scope. It is not independently pruned, measured, or verified." :
-      owner.required ? "Core capability. It remains selected at every budget." :
-      coreProtected.has(owner.id) ? "Required by the core workflow." :
-      requested.locked.includes(owner.id) ? "You pinned this module and its dependencies." :
-      kept ? "Kept within the current source budget." : "Outside the selected scope.";
+    let why = node.detail ? say("This function follows “{owner}” in the selected scope. It is not independently pruned, measured, or verified.", {owner: owner.label}) :
+      owner.required ? say("Core capability. It remains selected at every budget.") :
+      coreProtected.has(owner.id) ? say("Required by the core workflow.") :
+      requested.locked.includes(owner.id) ? say("You pinned this module and its dependencies.") :
+      kept ? say("Kept within the current source budget.") : say("Outside the selected scope.");
     if (hasUnderstanding && !node.detail) why = graphView.retentionReason(original, current.selection.kept, requested.locked, node.id);
     if (explicitScope && !node.detail && !owner.required && !coreProtected.has(owner.id) && !requested.locked.includes(owner.id) && !groupSummary(owner.id).protectedCount) why = kept
-      ? "Selected for independent rewriting. The code target cannot remove this capability."
-      : "Outside the selected scope. This capability will not be part of the rewrite contract.";
+      ? say("Selected for independent rewriting. The code target cannot remove this capability.")
+      : say("Outside the selected scope. This capability will not be part of the rewrite contract.");
     if (!node.detail && kept && !owner.required && !coreProtected.has(owner.id) && !requested.locked.includes(owner.id)) {
       const consumers = original.capabilities.filter(item => current.selection.kept.includes(item.id) && (item.depends_on || []).includes(owner.id));
-      if (consumers.length) why = "Necessary dependency of: " + consumers.map(item => item.label).join(", ") + ". Deselect these consumers before removing this dependency.";
+      if (consumers.length) why = say("Necessary dependency of: {names}. Deselect these consumers before removing this dependency.", {names: consumers.map(item => item.label).join(", ")});
     }
     content.append(detailBlock("SELECTION", element("p", {}, why)));
     // What is kept as the original's of this capability and why, and why it is not in this edition where nothing
     // here can verify it (planner.js keptView): the inspector said nothing of either.
     const about = !node.detail && keptNow ? keptNow.capabilities.get(owner.id) : null;
     if (about && about.kept) content.append(detailBlock("KEPT AS THE ORIGINAL’S", element("p", {},
-      (about.kept === about.files ? (about.files === 1 ? "Its file is" : "All " + count(about.files) + " of its files are")
-        : count(about.kept) + " of its " + count(about.files) + " files " + (about.kept === 1 ? "is" : "are"))
-      + " kept as the original’s, byte for byte: no author rewrites " + (about.kept === 1 ? "it, and it counts" : "them, and they count")
-      + " on neither side of the size figure. Reason: " + (about.why || "none recorded") + (about.note ? " (" + about.note + ")" : "") + "."
-      + (kept ? "" : " The selection leaves this capability out, so nothing of it is kept."))));
+      say("{subject} kept as the original’s, byte for byte: no author rewrites {them}, and {they} on neither side of the size figure. Reason: {why}{note}.{left}", {
+        subject: about.kept === about.files ? (about.files === 1 ? say("Its file is") : say("All {files} of its files are", {files: count(about.files)}))
+          : about.kept === 1 ? say("{kept} of its {files} files is", {kept: count(about.kept), files: count(about.files)})
+            : say("{kept} of its {files} files are", {kept: count(about.kept), files: count(about.files)}),
+        them: about.kept === 1 ? say("it") : say("them"), they: about.kept === 1 ? say("it counts") : say("they count"),
+        why: about.why || say("none recorded"), note: about.note ? " (" + about.note + ")" : "",
+        left: kept ? "" : say(" The selection leaves this capability out, so nothing of it is kept.")}))));
     if (about && about.dropped) content.append(detailBlock("NOT IN THIS EDITION", element("p", {},
-      "Left out because it cannot be verified on this machine" + (about.dropped.why ? ": " + about.dropped.why : "")
-      + (about.dropped.note ? " (" + about.dropped.note + ")" : "") + ". To keep it, write untested=keep or put its path into carry=.")));
+      say("Left out because it cannot be verified on this machine{why}{note}. To keep it, write untested=keep or put its path into carry=.", {
+        why: about.dropped.why ? ": " + about.dropped.why : "", note: about.dropped.note ? " (" + about.dropped.note + ")" : ""}))));
     if (!node.detail && node.surface) {
       // A graph-contract manifest: what the rewrite keeps of this capability's interface.
       const entries = node.interface || [], body = element("div");
       body.append(element("p", {}, node.surface === "external"
-        ? "External. Whoever uses the project relies on these " + entries.length + " entries, and the rewrite keeps each of them. Everything behind them (files, classes, helpers) is free to change."
-        : "Internal. Only its behavior is kept: its names, files and structure are the rewrite’s to decide, and it is tested through the external capabilities."));
+        ? say("External. Whoever uses the project relies on these {n} entries, and the rewrite keeps each of them. Everything behind them (files, classes, helpers) is free to change.", {n: entries.length})
+        : say("Internal. Only its behavior is kept: its names, files and structure are the rewrite’s to decide, and it is tested through the external capabilities.")));
       if (node.surface === "external" && node.interface_proposed === true) {
         // The conversion found nothing that shows which names users rely on and listed the public names
         // the modules define; whoever started the run accepted that list. Said here, so that the owner
@@ -1119,9 +1141,8 @@
     }
     if (!node.detail && childModules(node.id).length) {
       const summary = groupSummary(node.id);
-      content.append(detailBlock("GROUP SCOPE", element("p", {}, summary.kept + " of " + summary.total +
-        " functional members selected, including hidden descendants. " + summary.protectedCount +
-        " core or pinned members are protected. Browse deeper without changing these choices.")));
+      content.append(detailBlock("GROUP SCOPE", element("p", {}, say("{kept} of {total} functional members selected, including hidden descendants. {protected} core or pinned members are protected. Browse deeper without changing these choices.", {
+        kept: summary.kept, total: summary.total, protected: summary.protectedCount}))));
     }
     if (!node.detail && childModules(node.id).length) {
       const cost = groupSummary(node.id), metrics = element("dl", {class: "source-costs"});
@@ -1316,7 +1337,7 @@
     const without = ids => ids.filter(id => !notInEdition.includes(id));
     const everything = kept.length === capabilityCount || equal(kept, without(original.capabilities.map(node => node.id)));
     const coreOnly = equal(kept, core) || equal(kept, without(core));
-    const label = coreOnly ? "Core features" : everything ? "All features" : "Custom selection";
+    const label = coreOnly ? say("Core features") : everything ? say("All features") : say("Custom selection");
     $("scope-selection-label").textContent = label;
     for (const preset of ["core", "all"]) {
       const button = $("scope-" + preset);
@@ -1328,55 +1349,55 @@
     const attached = verifiedSelection();
     const actual = attached && verification.actual_size;
     const displayed = actual || selection;
-    $("source-stat-label").textContent = actual ? "Actual code retained" : "Code simplification";
-    $("retained-value").textContent = actual ? percent(actual.retained_percent) : "Automatic";
+    $("source-stat-label").textContent = actual ? say("Actual code retained") : say("Code simplification");
+    $("retained-value").textContent = actual ? percent(actual.retained_percent) : say("Automatic");
     $("retained-value").classList.toggle("automatic-value", !actual);
     $("retained-value").nextElementSibling.hidden = !actual;
-    $("target-badge").textContent = "Functionality first";
+    $("target-badge").textContent = say("Functionality first");
     $("line-summary").textContent = actual
-      ? count(engine.budgetValue(original, actual)) + " of " + count(engine.budgetValue(original, baseline)) + " " + unit
-      : "Choose features; the agent simplifies their implementation.";
-    $("estimate-summary").textContent = actual ? "Measured after rewriting. Behavior is evaluated separately." : "Repairs may add code to preserve the selected behavior.";
-    if (tokenBudget && !original.size_measurement.complete) $("estimate-summary").textContent += " Incomplete measurement: token values are observed subtotals, not a verified budget.";
-    if (tokenBudget) $("estimate-summary").textContent += " Deterministic code-size tokens, not model usage. " + count(baseline.configuration_tokens) + " original configuration tokens remain in every scope estimate; " + count(displayed.source_lines) + " source lines are informational.";
+      ? say("{kept} of {total} {unit}", {kept: count(engine.budgetValue(original, actual)), total: count(engine.budgetValue(original, baseline)), unit: say(unit)})
+      : say("Choose features; the agent simplifies their implementation.");
+    $("estimate-summary").textContent = actual ? say("Measured after rewriting. Behavior is evaluated separately.") : say("Repairs may add code to preserve the selected behavior.");
+    if (tokenBudget && !original.size_measurement.complete) $("estimate-summary").textContent += say(" Incomplete measurement: token values are observed subtotals, not a verified budget.");
+    if (tokenBudget) $("estimate-summary").textContent += say(" Deterministic code-size tokens, not model usage. {config} original configuration tokens remain in every scope estimate; {lines} source lines are informational.", {config: count(baseline.configuration_tokens), lines: count(displayed.source_lines)});
     $("estimate-summary").hidden = !tokenBudget && !actual && !rewriting;
     $("kept-value").textContent = selection.kept.length;
     $("total-value").textContent = "/ " + capabilityCount;
-    $("removed-summary").textContent = selection.removed.length + " outside scope · " + coreProtected.size + " required by the core";
+    $("removed-summary").textContent = say("{removed} outside scope · {core} required by the core", {removed: selection.removed.length, core: coreProtected.size});
     $("check-value").textContent = current.checks.retained.length;
     const state = $("check-state");
     state.className = "pill";
-    state.textContent = attached ? "Results attached" : verification ? "Scope changed" : "Not run";
+    state.textContent = attached ? say("Results attached") : verification ? say("Scope changed") : say("Not run");
     if (attached) state.classList.add("pill-purple");
     $("check-summary").textContent = current.unverified_capabilities.length
-      ? current.unverified_capabilities.length + " kept capabilities have no retained mapped checks."
-      : "Selection and verification are separate.";
+      ? say("{n} kept capabilities have no retained mapped checks.", {n: current.unverified_capabilities.length})
+      : say("Selection and verification are separate.");
     for (const [id, value] of [["all-count", capabilityCount], ["kept-count", selection.kept.length], ["removed-count", selection.removed.length]]) $(id).textContent = value;
-    $("workflow-heading").textContent = explicitScope ? "Select capabilities and rewrite" : "Historical scope record";
+    $("workflow-heading").textContent = explicitScope ? say("Select capabilities and rewrite") : say("Historical scope record");
     $("workflow-description").textContent = explicitScope
-      ? "Choose which capabilities to keep. A fresh implementing agent automatically rewrites the selected scope; it may read the original's source of the capabilities it works on and never sees a test. Passing behavior takes priority over code size."
-      : "This saved plan uses an earlier planning policy and is read-only. Generate a current graph review before starting a new rewrite.";
+      ? say("Choose which capabilities to keep. A fresh implementing agent automatically rewrites the selected scope; it may read the original's source of the capabilities it works on and never sees a test. Passing behavior takes priority over code size.")
+      : say("This saved plan uses an earlier planning policy and is read-only. Generate a current graph review before starting a new rewrite.");
     for (const id of ["reset-button", "export-button"]) $(id).disabled = !explicitScope;
     $("map-description").textContent = rewriting
-      ? "Choose the functional modules to reimplement; the code target never changes this scope."
-      : hasUnderstanding && viewMode === "graph" ? "Explore the core, optional capabilities, and the connections between them."
-      : "From the core workflow to every optional branch.";
+      ? say("Choose the functional modules to reimplement; the code target never changes this scope.")
+      : hasUnderstanding && viewMode === "graph" ? say("Explore the core, optional capabilities, and the connections between them.")
+      : say("From the core workflow to every optional branch.");
     const unreachable = current.status === "budget_unreachable";
 
     const notices = [];
-    if (!explicitScope) notices.push("Historical plan: scope and evidence are displayed unchanged. Regenerate the review to choose a scope for graph rewriting.");
-    if (blockState === "earlier") notices.push("The structure information of this plan was written by an earlier version of nanolize and is not shown. To see how the capabilities relate, remove that block from the manifest, bind the manifest to a structure index and plan it again.");
+    if (!explicitScope) notices.push(say("Historical plan: scope and evidence are displayed unchanged. Regenerate the review to choose a scope for graph rewriting."));
+    if (blockState === "earlier") notices.push(say("The structure information of this plan was written by an earlier version of nanolize and is not shown. To see how the capabilities relate, remove that block from the manifest, bind the manifest to a structure index and plan it again."));
     // Said before anything is submitted: what the conversion took out of acceptance in this scope.
     const left = engine.leftOut(original, selection.kept, selection.kept);
     if (left.groups) {
       const labels = [...new Set(left.capabilities.map(id => (original.capabilities.find(node => node.id === id) || {label: id}).label))];
-      notices.push(engine.leftOutText(left) + (labels.length ? " Modules: " + labels.join(", ") + "." : ""));
+      notices.push(engine.leftOutText(left) + (labels.length ? say(" Modules: {labels}.", {labels: labels.join(", ")}) : ""));
     }
-    if (original.complete === false) notices.push(tokenBudget ? "The token inventory is incomplete. Displayed source + configuration tokens are observed subtotals, not a verified budget." : "The inventory is incomplete. This budget is an estimate over the captured source only.");
-    if (unreachable) notices.push("The requested " + percent(requested.retainPercent) + "% source budget is below the minimum for this scope.");
-    if (verification && !attached) notices.push("Scope changed: attached verification no longer applies to this selection.");
-    if (actual && verification.budget_status === "unmet") notices.push("Initial size target exceeded: " + percent(actual.retained_percent) + "% remains against a " + percent(requested.retainPercent) + "% target. Functional repairs may require more code.");
-    if (actual && (verification.budget_status === "unverified" || !actual.complete)) notices.push("Actual source size or budget is unverified; review the attached verification limitations.");
+    if (original.complete === false) notices.push(tokenBudget ? say("The token inventory is incomplete. Displayed source + configuration tokens are observed subtotals, not a verified budget.") : say("The inventory is incomplete. This budget is an estimate over the captured source only."));
+    if (unreachable) notices.push(say("The requested {percent}% source budget is below the minimum for this scope.", {percent: percent(requested.retainPercent)}));
+    if (verification && !attached) notices.push(say("Scope changed: attached verification no longer applies to this selection."));
+    if (actual && verification.budget_status === "unmet") notices.push(say("Initial size target exceeded: {actual}% remains against a {target}% target. Functional repairs may require more code.", {actual: percent(actual.retained_percent), target: percent(requested.retainPercent)}));
+    if (actual && (verification.budget_status === "unverified" || !actual.complete)) notices.push(say("Actual source size or budget is unverified; review the attached verification limitations."));
     $("plan-notice").textContent = notices.join(" ");
     $("plan-notice").hidden = !notices.length;
     renderKept();
@@ -1675,7 +1696,7 @@
   });
   $("project-name").textContent = original.name || "Capability plan";
   $("project-goal").textContent = original.goal || "Choose the smallest complete scope for your project.";
-  $("snapshot-label").textContent = original.git_head ? "Snapshot " + original.git_head.slice(0, 10) : "Local source snapshot";
+  $("snapshot-label").textContent = original.git_head ? say("Snapshot {id}", {id: original.git_head.slice(0, 10)}) : say("Local source snapshot");
   $("tree-search").addEventListener("input", event => {
     search = event.target.value.trim().toLowerCase(); scopePage = 0; needsTreeFit = true; renderTree();
   });
@@ -1896,7 +1917,7 @@
     message("Selection exported. Use it with nanolize plan --selection nanolize-selection.json; the backend recomputes the scope.");
   });
   const notes = [...(original.warnings || []), ...(original.limitations || [])];
-  if ((original.protected_files || []).length) notes.unshift(count(original.protected_files.length) + " unmapped original source files count toward the baseline; review their capability mapping before rewriting.");
+  if ((original.protected_files || []).length) notes.unshift(say("{n} unmapped original source files count toward the baseline; review their capability mapping before rewriting.", {n: count(original.protected_files.length)}));
   // A run goes on without a structure index (none could be built, or the manifest could not be bound to it),
   // never without saying so: a plan without a block shows the capability tree alone.
   if (blockState === "none") notes.push("This plan is not bound to a structure index: references between capabilities are not shown.");
@@ -1985,7 +2006,7 @@
     }
   }
   catch (error) {
-    $("plan-notice").textContent = "This plan could not be displayed: " + error.message;
+    $("plan-notice").textContent = say("This plan could not be displayed: {error}", {error: error.message});
     $("plan-notice").hidden = false; $("export-button").disabled = true;
   }
 })();

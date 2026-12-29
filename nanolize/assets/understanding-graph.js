@@ -8,6 +8,14 @@
   root.NanolizeUnderstandingGraph = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
+  // A phrase in the page's language: NanolizeI18n.T when the page carries the runtime, else the English
+  // template with its {name} slots filled (tests run without the runtime).
+  const say = (text, values) => {
+    const i18n = typeof NanolizeI18n !== "undefined" ? NanolizeI18n : null;
+    if (i18n && typeof i18n.T === "function") return i18n.T(text, values);
+    return values ? text.replace(/\{(\w+)\}/g, (slot, key) => Object.prototype.hasOwnProperty.call(values, key) ? String(values[key]) : slot) : text;
+  };
+  const counted = (n, one, many) => say(n === 1 ? "{n} " + one : "{n} " + many, {n});
   const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0;
   // Where a relationship comes from. "extracted" is a reference the structure index resolved through an
   // import or a file path, the one evidence a bound manifest holds; the others are named for a page that
@@ -37,7 +45,7 @@
   function evidenceSummary(edge) {
     return [...new Set(edge.evidenceTags || [edge.evidence])]
       .filter(value => Object.hasOwn(evidenceLabels, value)).sort(compare)
-      .map(value => evidenceLabels[value]).join(" · ") || "Relationship hint";
+      .map(value => say(evidenceLabels[value])).join(" · ") || say("Relationship hint");
   }
 
   // What the index counted for a relationship: "4 imports · 2 calls", or "" for one without counts
@@ -45,15 +53,15 @@
   function countSummary(edge) {
     const counts = edge?.counts && typeof edge.counts === "object" ? edge.counts : {};
     return EDGE_KINDS.filter(kind => whole(counts[kind]))
-      .map(kind => number(counts[kind]) + " " + kindNouns[kind][counts[kind] === 1 ? 0 : 1]).join(" · ");
+      .map(kind => say("{n} {kind}", {n: number(counts[kind]), kind: say(kindNouns[kind][counts[kind] === 1 ? 0 : 1])})).join(" · ");
   }
 
   // How many of those references are written in a package's __init__.py, and how many import a whole
   // module: the two cases in which removing the target changes what an import of the source runs.
   function originSummary(edge) {
     const parts = [];
-    if (whole(edge?.from_init)) parts.push(number(edge.from_init) + " written in an __init__.py");
-    if (whole(edge?.modules)) parts.push(number(edge.modules) + (edge.modules === 1 ? " whole-module import" : " whole-module imports"));
+    if (whole(edge?.from_init)) parts.push(say("{n} written in an __init__.py", {n: number(edge.from_init)}));
+    if (whole(edge?.modules)) parts.push(edge.modules === 1 ? say("1 whole-module import") : say("{n} whole-module imports", {n: number(edge.modules)}));
     return parts.join(" · ");
   }
 
@@ -63,38 +71,34 @@
   function indexedSummary(understanding, id) {
     const node = (Array.isArray(understanding?.nodes) ? understanding.nodes : []).find(item => item && item.capability_id === id);
     if (!node || !Number.isSafeInteger(node.files) || !Number.isSafeInteger(node.indexed_files) || node.files < 1) return "";
-    return number(node.indexed_files) + " of " + number(node.files) + (node.files === 1 ? " file" : " files") + " indexed" +
-      (Number.isSafeInteger(node.symbols) ? " · " + number(node.symbols) + (node.symbols === 1 ? " symbol" : " symbols") : "") +
-      (node.indexed_files < node.files ? " · a file without an index entry has no relationship drawn" : "");
+    return say("{indexed} of {files} indexed{symbols}{missing}", {indexed: number(node.indexed_files),
+      files: node.files === 1 ? say("1 file") : say("{n} files", {n: number(node.files)}),
+      symbols: Number.isSafeInteger(node.symbols) ? (node.symbols === 1 ? say(" · 1 symbol") : say(" · {n} symbols", {n: number(node.symbols)})) : "",
+      missing: node.indexed_files < node.files ? say(" · a file without an index entry has no relationship drawn") : ""});
   }
 
   // The summary box of a page with a block, as text: a heading, its badges and its paragraphs.
   function blockSummary(understanding) {
     const state = blockState(understanding);
     if (state === "none") return null;
-    if (state === "earlier") return {heading: "Structure index", badges: ["Written by an earlier version"], lines: [
-      "This plan carries structure information written by an earlier version of nanolize. It is not shown. " +
-      "To see how the capabilities relate, remove that block from the manifest, bind the manifest to a structure index and plan it again."]};
-    const badges = [understanding.review_status === "owner_reviewed" ? "Bound to the reviewed manifest" : "Not reviewed"];
+    if (state === "earlier") return {heading: say("Structure index"), badges: [say("Written by an earlier version")], lines: [
+      say("This plan carries structure information written by an earlier version of nanolize. It is not shown. To see how the capabilities relate, remove that block from the manifest, bind the manifest to a structure index and plan it again.")]};
+    const badges = [understanding.review_status === "owner_reviewed" ? say("Bound to the reviewed manifest") : say("Not reviewed")];
     const version = understanding.tool?.version;
     if (typeof version === "string" && version) badges.push((typeof understanding.provider === "string" && understanding.provider
       ? understanding.provider + " " : "Version ") + version);
     const lines = [], coverage = understanding.coverage || {};
     if (Number.isFinite(coverage.source_files) && Number.isFinite(coverage.mapped_source_files)) {
       const unmapped = coverage.unmapped_source_files || 0;
-      lines.push(number(coverage.mapped_source_files) + " / " + number(coverage.source_files) + " source files mapped · " +
-        number(unmapped) + (unmapped === 1 ? " unmapped source file" : " unmapped source files") + " protected" +
-        (Number.isFinite(coverage.unindexed_source_files) ? " · " + number(coverage.unindexed_source_files) +
-          (coverage.unindexed_source_files === 1 ? " source file" : " source files") + " without an index entry" : "") +
-        ". Coverage describes mapping, not tested behavior.");
+      lines.push(say("{mapped} / {files} source files mapped · {unmapped} protected{unindexed}. Coverage describes mapping, not tested behavior.", {
+        mapped: number(coverage.mapped_source_files), files: number(coverage.source_files),
+        unmapped: unmapped === 1 ? say("1 unmapped source file") : say("{n} unmapped source files", {n: number(unmapped)}),
+        unindexed: Number.isFinite(coverage.unindexed_source_files) ? say(" · {n} without an index entry", {n: coverage.unindexed_source_files === 1 ? say("1 source file") : say("{n} source files", {n: number(coverage.unindexed_source_files)})}) : ""}));
     }
     // The bind's diagnostics are counted in the page's data and not quoted here: every bind records at least
     // one (what a block is and is not), and a public page has no place to read their text.
-    lines.push("Relationships are references the structure index resolved through an import or a file path, counted by kind " +
-      "between the capabilities that own the two files. They guide review; only the dependencies the manifest declares constrain " +
-      "selection. A file without an index entry has no relationship drawn, and no static index sees registries, configuration " +
-      "or dynamic imports: an empty graph is not proof of independence.");
-    return {heading: "Structure index", badges, lines};
+    lines.push(say("Relationships are references the structure index resolved through an import or a file path, counted by kind between the capabilities that own the two files. They guide review; only the dependencies the manifest declares constrain selection. A file without an index entry has no relationship drawn, and no static index sees registries, configuration or dynamic imports: an empty graph is not proof of independence."));
+    return {heading: say("Structure index"), badges, lines};
   }
 
   // rewrite.contract refuses unmapped production source for every selection, even without
@@ -185,9 +189,9 @@
   function restOfPlaces(details, entry) {
     const more = entry.total - entry.sites.length;
     if (more <= 0) return "";
-    return number(more) + (more === 1 ? " more is" : " more are") + " not listed here. " + (whole(details && details.left_out)
-      ? "The binding report beside the index leaves out " + number(details.left_out) + " of this manifest's places itself."
-      : "The binding report beside the index has " + (more === 1 ? "it." : "them."));
+    return say(more === 1 ? "1 more is not listed here. " : "{n} more are not listed here. ", {n: number(more)}) + (whole(details && details.left_out)
+      ? say("The binding report beside the index leaves out {n} of this manifest's places itself.", {n: number(details.left_out)})
+      : more === 1 ? say("The binding report beside the index has it.") : say("The binding report beside the index has them."));
   }
 
   // The pairs with ``id`` that the index only guessed at (by a name or a type, not through an import): each
@@ -320,9 +324,9 @@
   // (a class of guarded pairs alone holds nothing back, whatever the switch).
   function scopeBlocks(check, name) {
     if (!SCOPE_BLOCKING.includes(name) || !scopeHolds(check, name)) return "";
-    return check.mode === "block" ? "Holds a submission back until a written reason is given."
-      : check.mode === "report" ? "Reported only: this review refuses no submission for it."
-      : "A review that blocks holds a submission back for this.";
+    return check.mode === "block" ? say("Holds a submission back until a written reason is given.")
+      : check.mode === "report" ? say("Reported only: this review refuses no submission for it.")
+      : say("A review that blocks holds a submission back for this.");
   }
 
   // What the check cannot say, in one line: it reads imports and references, so it is necessary and not
@@ -335,28 +339,28 @@
   // check that could not be made).
   function scopeSummary(check) {
     if (!check) return null;
-    if (check.status !== "checked") return {heading: "Scope check", lines: ["The scope check could not be made for the selection this page opened with."], rows: [], quiet: "", limit: ""};
-    const labels = names => names.map(name => SCOPE_LABELS[name].toLowerCase()).join("; ");
+    if (check.status !== "checked") return {heading: say("Scope check"), lines: [say("The scope check could not be made for the selection this page opened with.")], rows: [], quiet: "", limit: ""};
+    const labels = names => names.map(name => say(SCOPE_LABELS[name]).toLowerCase()).join("; ");
     const why = {none: "no structure index was found", index_missing: "no structure index was found",
       index_unreadable: "the structure index could not be read",
       index_version_mismatch: "the structure index was built by another version of its tool",
       index_not_current: "the structure index is not current for this tree",
       index_empty: "the structure index holds none of this tree's source files",
       index_too_large: "the structure index is larger than is read"};
-    const lines = [check.index === "read" ? "Made from the import table and the structure index, for the selection this page opened with."
-      : "Made from the import table alone, for the selection this page opened with: " +
-        (Object.hasOwn(why, check.index) ? why[check.index] : "no usable structure index was there") + "." +
-        (check.missing.length ? " Not checked without an index: " + labels(check.missing) + "." : "") +
-        (check.reduced.length ? " Checked with less: " + labels(check.reduced) + "." : "")];
-    if (check.mode === "block") lines.push("This review holds a submission back while a class marked so holds, unless the submission carries a written reason.");
-    if (check.mode === "report") lines.push("This review reports only: it refuses no submission for the check.");
+    const lines = [check.index === "read" ? say("Made from the import table and the structure index, for the selection this page opened with.")
+      : say("Made from the import table alone, for the selection this page opened with: {reason}.{missing}{reduced}", {
+        reason: Object.hasOwn(why, check.index) ? say(why[check.index]) : say("no usable structure index was there"),
+        missing: check.missing.length ? say(" Not checked without an index: {labels}.", {labels: labels(check.missing)}) : "",
+        reduced: check.reduced.length ? say(" Checked with less: {labels}.", {labels: labels(check.reduced)}) : ""})];
+    if (check.mode === "block") lines.push(say("This review holds a submission back while a class marked so holds, unless the submission carries a written reason."));
+    if (check.mode === "report") lines.push(say("This review reports only: it refuses no submission for the check."));
     const shown = SCOPE_CLASSES.filter(name => !check.missing.includes(name));
     const rows = shown.filter(name => scopeSays(check, name)).map(name => ({name, label: SCOPE_LABELS[name],
       sentence: scopeSentence(check, name), blocks: scopeBlocks(check, name), apart: scopeApart(check, name)}));
     // The two last classes are no findings of the code: an audit that was not run and a manifest that needs no
     // binding are not said as "nothing found" (it would read as its opposite).
     const nothing = shown.filter(name => !scopeSays(check, name) && !["readiness", "bind_missing"].includes(name));
-    return {heading: "Scope check", lines, rows, quiet: nothing.length ? "Nothing found: " + labels(nothing) + "." : "", limit: SCOPE_LIMIT};
+    return {heading: say("Scope check"), lines, rows: rows.map(row => ({...row, label: say(row.label)})), quiet: nothing.length ? say("Nothing found: {labels}.", {labels: labels(nothing)}) : "", limit: say(SCOPE_LIMIT)};
   }
 
   // In words, what holds a submission back: the classes a review that blocks refuses for, as far as they hold

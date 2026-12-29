@@ -667,7 +667,18 @@
       $("static").textContent = T("Static");
       doc.title = D.T("nanolize run");
     }
-    speak(doc.documentElement.lang);
+    // The page language: a saved choice or ?lang= overrides the language the run was opened with.
+    const I18N = win.NanolizeI18n;
+    if (I18N && typeof I18N.resolve === "function") {
+      const preferred = I18N.resolve(doc, win);
+      if (preferred && preferred !== doc.documentElement.lang) doc.documentElement.lang = preferred;
+    }
+    const pageLang = doc.documentElement.lang === "zh-CN" ? "zh-CN" : "en";
+    speak(pageLang);
+    if (I18N && typeof I18N.mountSwitch === "function") {
+      const box = $("language-switch");
+      if (box) I18N.mountSwitch(box, pageLang, value => I18N.switchWithReload(value, win), doc);
+    }
 
     /* The bar: its fill and one tick where each stage ends (the stages' shares, added up). Under it each stage's
        name stands below its own part of the bar, so the bar says what it measures; the page fills the names in

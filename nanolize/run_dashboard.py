@@ -87,6 +87,8 @@ JOB_FIELDS = ("job_id", "status", "phase", "attempt", "max_attempts", "repair_po
 _CHILDREN = {}
 _ASSETS = {"/theme-assets.css": ("theme-assets.css", "text/css; charset=utf-8"),  # the fonts and the sky, as data URLs
            "/theme.css": ("theme.css", "text/css; charset=utf-8"),
+           "/i18n.js": ("i18n.js", "text/javascript; charset=utf-8"),
+           "/zh-CN-server.js": ("zh-CN-server.js", "text/javascript; charset=utf-8"),
            "/run-dashboard.css": ("run-dashboard.css", "text/css; charset=utf-8"),
            "/run-flow.css": ("run-flow.css", "text/css; charset=utf-8"),
            "/run-flow.js": ("run-flow.js", "text/javascript; charset=utf-8"),

@@ -989,7 +989,7 @@ def build_report_data(path, verification, installation=None, mapping=None, sourc
 
 
 def write_report_site(path, verification, output_dir, installation=None, mapping=None, source_reference=None, quality=None,
-                      left_out=None, assertion_values=None, draft=None, structure_index=None, product=None):
+                      left_out=None, assertion_values=None, draft=None, structure_index=None, product=None, language="en"):
     """Create a new immutable static report directory, with no hosting side effect.
 
     ``product`` as for build_report_data. The site of a product job has the same four files and the
@@ -1021,7 +1021,7 @@ def write_report_site(path, verification, output_dir, installation=None, mapping
     destination.mkdir()
     try:
         index = destination / "index.html"
-        write_capability_view(plan, index, public_verification, report=data)
+        write_capability_view(plan, index, public_verification, report=data, language=language)
         for name, value in [("data.json", data),
                             ("evidence.json", _product_evidence(data) if made_of_product else public_verification)]:
             (destination / name).write_text(json.dumps(value, ensure_ascii=False, allow_nan=False, indent=2) + "\n", encoding="utf-8")

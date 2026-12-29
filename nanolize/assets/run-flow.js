@@ -229,7 +229,8 @@
   let locale = "en";
   function setLocale(value) { locale = LOCALES.includes(value) ? value : "en"; return locale; }
   function T(template, values) {
-    const chosen = locale === "zh-CN" && Object.hasOwn(ZH, template) ? ZH[template] : template;
+    const chosen = locale !== "zh-CN" ? template : Object.hasOwn(ZH, template) ? ZH[template]
+      : values || typeof NanolizeServerText === "undefined" || !NanolizeServerText ? template : NanolizeServerText.translate(template);
     return values ? chosen.replace(/\{(\w+)\}/g, (slot, key) => Object.hasOwn(values, key) ? String(values[key]) : slot) : chosen;
   }
   const words = value => String(value ?? "").replaceAll("_", " ");
@@ -554,7 +555,7 @@
     const job = view.job;
     if (focus.state === "ended") {
       out.text = T("The run has ended: {status}", {status: enumWords(focus.what)});
-      out.sub = (job && job.result && job.result.summary) || (job && (endedText ? endedText(job) : job.error)) || "";
+      out.sub = T((job && job.result && job.result.summary) || (job && (endedText ? endedText(job) : job.error)) || "");
       return out;
     }
     if (focus.state === "attention" && focus.what === "submit") {
@@ -605,7 +606,7 @@
       // tool that ended, so the line says what was recorded last; before any tool, the job's own words.
       const recorded = steps.filter(item => item.kind === "tool" && item.state !== "queued" && item.state !== "active");
       const before = recorded[recorded.length - 1];
-      const events = (job && job.events) || [], newest = events.length ? events[events.length - 1].message || "" : "";
+      const events = (job && job.events) || [], newest = events.length ? T(events[events.length - 1].message || "") : "";
       out.text = T("The job worker is working");
       out.sub = before ? T("Last recorded step: {step}", {step: [stepLabel(before, name), before.outcome ? enumWords(before.outcome) : ""].filter(Boolean).join(" · ")})
         : firstSentence(newest)[0];
@@ -1004,7 +1005,7 @@
         conditionText(step.when), heldText(step), ...factsText(step), step.kind === "tool" && step.candidate ? T("on {id}", {id: step.candidate}) : "",
         step.kind === "tool" && step.by === "controller" && step.round != null ? chosenBy(step) : "",
         step.seconds != null ? seconds(step.seconds) : "", step.kind === "progress" && step.label && step.label !== label ? step.label : "",
-        tool && tool.summary ? tool.summary : ""].filter(Boolean).join(" · ");
+        tool && tool.summary ? T(tool.summary) : ""].filter(Boolean).join(" · ");
       // The sessions that work at the same time inside the step (a group's authors, a design's designers of its
       // newest round), one under the other; and under a comparison that runs, how far its checks are.
       const listed = listedSessions(step, CHIP_SESSIONS), far = progress ? checksProgress(progress, step) : null;
@@ -1342,7 +1343,7 @@
       }
       if (filter === "events") {
         const lines = said.slice(0, 200).map(row => h("li", "act k-event", h("time", "", row.time), h("span", "act-n", row.stage || "—"),
-          h("span", "act-main", h("span", "act-said", row.message), row.phase ? h("span", "act-note", row.phase) : null)));
+          h("span", "act-main", h("span", "act-said", T(row.message)), row.phase ? h("span", "act-note", T(row.phase)) : null)));
         $("activity").replaceChildren(h("div", "act-head", h("h2", "sub", T("Activity")), tabs, toggle),
           h("ol", "act-list", ...(lines.length ? lines : [h("li", "empty", T("No events yet."))])));
         return;

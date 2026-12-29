@@ -346,7 +346,7 @@ class PublicViewTests(unittest.TestCase):
         document = render_public_preview(self.path, EXPIRY).decode()
         self.assertNotIn("OUTSIDE_EXECUTION", document)
         self.assertNotIn("private.example", document)
-        self.assertEqual(document.count("<script"), 4)
+        self.assertEqual(document.count("<script"), 7)  # data, i18n, zh, planner, tree, app, boot
         self.assertNotRegex(document, r"<(script|link)[^>]+(?:src|href)=")
 
     def test_published_labels_and_descriptions_are_not_guessed_or_redacted(self):

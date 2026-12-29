@@ -1263,6 +1263,12 @@ def render_public_preview(html_path: str | Path, expires_at: str) -> bytes:
     except (AttributeError, TypeError, ValueError, OverflowError) as error:
         raise ValueError("expires_at must be an ISO 8601 timestamp with a timezone") from error
     payload = _read_payload(html_path)
+    try:
+        source = Path(html_path).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        source = ""
+    found = re.search(r'<html[^>]*\blang="([^"]+)"', source)
+    language = found.group(1) if found and found.group(1) in ("en", "zh-CN") else "en"
     plan = _public_plan(payload["plan"])
     verification = _public_verification(payload.get("verification"), plan)
     public_payload = {"plan": plan, "verification": verification}
@@ -1278,7 +1284,7 @@ def render_public_preview(html_path: str | Path, expires_at: str) -> bytes:
         template = template.replace("LOCAL · OFFLINE", "TEMPORARY · PUBLIC", 1)
         template = template.replace("</header>", "</header>\n" + banner, 1)
         return template.replace("<body>", '<body data-nanolize-public="true" data-expires-at="' + expiry.isoformat() + '">', 1)
-    document = render_page(plan["name"], public_payload, template=public, style=(
+    document = render_page(plan["name"], public_payload, template=public, language=language, style=(
         "\n.public-banner{padding:12px 5.5%;background:var(--warn-soft);border-bottom:1px solid var(--warn-line);"
         "color:var(--yellow-12);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;"
         "font-size:var(--text-3)}.public-banner strong{font-weight:600}.public-banner time{font-weight:600}"))

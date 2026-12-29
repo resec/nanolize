@@ -12,6 +12,14 @@
   root.NanolizeCapabilityExecution = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function (root) {
   "use strict";
+  // A phrase in the page's language: NanolizeI18n.T when present, else the English template with its slots
+  // filled. A sentence the job worker wrote passes through the server-text dictionary when the page has it.
+  const say = (text, values) => {
+    const i18n = typeof NanolizeI18n !== "undefined" ? NanolizeI18n : null;
+    if (i18n && typeof i18n.T === "function") return i18n.T(text, values);
+    return values ? text.replace(/\{(\w+)\}/g, (slot, key) => Object.prototype.hasOwnProperty.call(values, key) ? String(values[key]) : slot) : text;
+  };
+  const serverText = text => typeof NanolizeServerText !== "undefined" && NanolizeServerText && typeof NanolizeServerText.translate === "function" ? NanolizeServerText.translate(text) : text;
   // Statuses that end a run. A paused job (it waits for its owner) has not ended: it is still polled
   // and it still blocks a new submission from this page.
   const terminal = new Set(["succeeded", "completed_with_gaps", "delivered_with_failures", "failed", "cancelled"]);
@@ -119,24 +127,24 @@
      list ({list}) and links ({link, href}); every value is shown as text. */
   function progressLines(job) {
     const lines = [], result = job.result || {}, line = (text, className) => lines.push({text, className});
-    line("Status: " + (statusLabels[job.status] || job.status) + " · Phase: " + (phaseLabels[job.phase] || job.phase || job.status), "execution-status");
-    if (job.attempt !== null && job.attempt !== undefined) line("Attempt: " + job.attempt + (job.max_attempts ? " / " + job.max_attempts : ""));
-    if (job.executor && job.executor.kind) line("Executor: " + job.executor.kind + (job.executor.state ? " · " + job.executor.state : ""));
-    if (job.error) line(job.error, "execution-error");
+    line(say("Status: {status} · Phase: {phase}", {status: say(statusLabels[job.status] || job.status), phase: say(phaseLabels[job.phase] || job.phase || job.status)}), "execution-status");
+    if (job.attempt !== null && job.attempt !== undefined) line(say("Attempt: {n}{max}", {n: job.attempt, max: job.max_attempts ? " / " + job.max_attempts : ""}));
+    if (job.executor && job.executor.kind) line(say("Executor: {kind}{state}", {kind: job.executor.kind, state: job.executor.state ? " · " + job.executor.state : ""}));
+    if (job.error) line(serverText(job.error), "execution-error");
     if (job.status === "paused") {
       const pause = job.pause || {};
       line((pauseReasons[pause.reason] || "Paused: the job waits for its owner.").replace("{ids}", (pause.awaiting || []).join(", ")), "execution-paused");
     }
-    lines.push({list: (job.events || []).slice(-20).map(event => event.message).filter(Boolean)});
-    if (job.branch || result.branch) line("Branch: " + (job.branch || result.branch));
-    if (result.summary) line(result.summary);
-    if (result.verification_status || result.budget_status) line("Verification: " + (result.verification_status || "unverified") + " · Initial size target: " + (result.budget_status || "unverified"));
+    lines.push({list: (job.events || []).slice(-20).map(event => serverText(event.message)).filter(Boolean)});
+    if (job.branch || result.branch) line(say("Branch: {branch}", {branch: job.branch || result.branch}));
+    if (result.summary) line(serverText(result.summary));
+    if (result.verification_status || result.budget_status) line(say("Verification: {verification} · Initial size target: {size}", {verification: result.verification_status || "unverified", size: result.budget_status || "unverified"}));
     const repair = result.repair;
     if (repair) {
-      line("Automatic repair: " + repair.completed_repairs + " rounds · " + repair.failed_checks.length + " remaining failed check groups · " + repair.unverified_checks + " unverified check groups");
+      line(say("Automatic repair: {rounds} rounds · {failed} remaining failed check groups · {unverified} unverified check groups", {rounds: repair.completed_repairs, failed: repair.failed_checks.length, unverified: repair.unverified_checks}));
       const held = result.performance && result.performance.status !== "not_declared";
       line(held && repair.reason === "restoring_accepted_candidate" ? restoredAfterPerformance
-        : repairReasons[repair.reason] || "Repair status: " + String(repair.reason).replaceAll("_", " ") + ".");
+        : repairReasons[repair.reason] ? say(repairReasons[repair.reason]) : say("Repair status: {reason}.", {reason: String(repair.reason).replaceAll("_", " ")}));
     }
     const progress = result.rewrite_progress;
     if (progress) {
@@ -145,15 +153,15 @@
       // would read as one that failed, and no performance repair is counted, since none could be asked for.
       const undeclared = progress.performance_acceptance === "not_declared";
       const measured = typeof progress.performance_acceptance === "string" && !undeclared;
-      line("Functionality first · Behavior acceptance: " + progress.behavior_acceptance.replaceAll("_", " ")
-        + (undeclared ? " · Performance: none declared" : measured ? " · Performance acceptance: " + progress.performance_acceptance.replaceAll("_", " ") : "")
-        + " · Token target: " + progress.size_acceptance);
-      line((measured && progress.performance_repair_attempts != null ? progress.performance_repair_attempts
-          + (progress.max_performance_repairs != null ? " of " + progress.max_performance_repairs : "") + " performance repairs · " : "")
-        + progress.optimization_attempts + " optimization rounds · " + progress.restorations + " restorations. Repair may increase code size.");
+      line(say("Functionality first · Behavior acceptance: {behavior}{performance} · Token target: {size}", {behavior: progress.behavior_acceptance.replaceAll("_", " "),
+        performance: undeclared ? say(" · Performance: none declared") : measured ? say(" · Performance acceptance: {value}", {value: progress.performance_acceptance.replaceAll("_", " ")}) : "",
+        size: progress.size_acceptance}));
+      line(say("{repairs}{optimizations} optimization rounds · {restorations} restorations. Repair may increase code size.", {
+        repairs: measured && progress.performance_repair_attempts != null ? say("{n}{max} performance repairs · ", {n: progress.performance_repair_attempts, max: progress.max_performance_repairs != null ? say(" of {max}", {max: progress.max_performance_repairs}) : ""}) : "",
+        optimizations: progress.optimization_attempts, restorations: progress.restorations}));
     }
     const install = result.installation;
-    if (install) line("Fresh installation: " + install.status.replaceAll("_", " ") + (install.checks_total ? " · " + install.checks_passed + "/" + install.checks_total + " checks passed" : ""));
+    if (install) line(say("Fresh installation: {status}{checks}", {status: install.status.replaceAll("_", " "), checks: install.checks_total ? say(" · {passed}/{total} checks passed", {passed: install.checks_passed, total: install.checks_total}) : ""}));
     if (safeHref(result.url)) lines.push({link: "Open result branch", href: safeHref(result.url)});
     const site = result.report_site;
     if (site) {

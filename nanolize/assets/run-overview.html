@@ -19,6 +19,7 @@
   <span class="ov-grow"></span>
   <div class="ov-actions">
     <label class="ov-finder" id="finder" hidden><input type="search" class="ov-find" id="find" placeholder="Find a capability" aria-label="Find a capability" autocomplete="off" spellcheck="false"><span class="ov-found" id="found" aria-live="polite"></span></label>
+    <span id="language-switch" class="nz-lang" role="group" aria-label="Language"></span>
     <button type="button" class="button quiet" id="list-toggle" aria-pressed="false" aria-controls="list">Capability list</button>
     <a class="button" id="detail-link" href="/detail">Detailed progress</a>
   </div>
@@ -51,7 +52,9 @@
   <div class="ov-bar" id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
   <div class="ov-stages" id="stages" aria-hidden="true"></div>
 </footer>
+<script src="/i18n.js"></script>
 <script src="/wordmark.js"></script>
+<script src="/zh-CN-server.js"></script>
 <script src="/run-flow.js"></script>
 <script src="/run-dashboard.js"></script>
 <script src="/planner.js"></script>

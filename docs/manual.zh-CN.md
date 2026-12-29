@@ -369,7 +369,7 @@ nanolize review /path/to/target-repo \
   --base-ref HEAD --allow-execution --json
 ```
 
-审阅页面默认只在本机（`127.0.0.1`）提供。返回的 `url` 就是要打开的链接：它带着页面的密钥，服务只对打开过这条链接的人给出页面、接受 **Submit & start**，而不是对任何连得上端口的进程。加上 `--public`（MCP `public=True`）则改为返回公开 HTTPS `url`，带可执行的 **Submit & start** 按钮，访客无需登录 ChatGPT。所有者预先配置仓库、冻结契约、runner 和检查；访客可在该契约内选择功能，代码量软目标由所有者的 `--retain` 设定，访客不能提交任意命令或路径。打开返回的 `url`，按需排除功能，点击 **Submit & start** 即可，不需要二次确认或回聊天。服务重新计算选择，创建独立 worktree 与结果分支，冻结原版所选范围的基线，运行已配置的 coding agent 和候选检查，再对照原版证据验证并提交结果。它不会合并分支；仅启动服务也不会启动模型任务。
+给 `review` 加上 `--cn` 可以用简体中文提供审阅页面（MCP 工具对应 `language="zh-CN"`）。自包含页面（选择 / 审阅页、报告页、公开预览）带 EN / 中文 开关并记住读者的选择，运行页和轨迹页也有同样的开关。页面文案、作业 worker 记录的事件与结果摘要、报告的方法学以及工具目录的说明都会按显示语言翻译；记录本身保持写入时的原文，核心术语（job、owner、controller、runner、candidate、leaf、token、Submit）保留英文。审阅页面默认只在本机（`127.0.0.1`）提供。返回的 `url` 就是要打开的链接：它带着页面的密钥，服务只对打开过这条链接的人给出页面、接受 **Submit & start**，而不是对任何连得上端口的进程。加上 `--public`（MCP `public=True`）则改为返回公开 HTTPS `url`，带可执行的 **Submit & start** 按钮，访客无需登录 ChatGPT。所有者预先配置仓库、冻结契约、runner 和检查；访客可在该契约内选择功能，代码量软目标由所有者的 `--retain` 设定，访客不能提交任意命令或路径。打开返回的 `url`，按需排除功能，点击 **Submit & start** 即可，不需要二次确认或回聊天。服务重新计算选择，创建独立 worktree 与结果分支，冻结原版所选范围的基线，运行已配置的 coding agent 和候选检查，再对照原版证据验证并提交结果。它不会合并分支；仅启动服务也不会启动模型任务。
 
 默认使用已安装的 `codex exec`，沿用所有者现有 Codex 登录，以 `workspace-write` 沙箱、`never` 审批策略和 JSON 输出运行。它带 `--disable plugins --disable apps` 运行，实现方不会加载所有者的插件和连接器，包括能读取整个原版及其测试的 nanolize 自身 MCP 工具。这个沙箱模式只限制会话往哪里写，不限制它读什么，所以凡是以 `workspace-write` 或 `read-only` 模式启动的 `codex exec`，nanolize 都让它在一份 Codex 权限配置（permission profile）下运行：作业状态、原版仓库和各 agent 保存的会话不可读，可写的会话有自己的 `TMPDIR`，工作区里的 `AGENTS.md`、skills 和 `.codex` 配置不加载。作业的第一步在这个沙箱里跑一条命令（不调用模型）；本机的 Codex 挡不住对作业目录的读写时，作业暂停等所有者处理（见 [Codex 会话能读什么](graph-rewrite.md#what-a-codex-session-may-read)）。此默认登录方式不要求另填 API key。传入 `--allow-execution` 前，应已获得执行 runner 和检查的任务授权；这个标志不会让目标代码变安全，也不会给其他检查命令自动增加沙箱。
 
@@ -718,7 +718,7 @@ nanolize report "$TARGET_REPO" \
   --html "$TARGET_REPO/.nanolize/final-review.html" --json
 ```
 
-如果没有运行全新安装，省略 `--installation`，报告会明确记录 `not_run`。结果页使用同一功能树，并展示原始源码量、目标与实际候选代码量、原版和候选检查结果、退出功能和未覆盖项。
+加上 `--cn` 可让报告页面以简体中文写出（保存的页面保留该语言，读者也可以切换）。如果没有运行全新安装，省略 `--installation`，报告会明确记录 `not_run`。结果页使用同一功能树，并展示原始源码量、目标与实际候选代码量、原版和候选检查结果、退出功能和未覆盖项。
 
 手动生成网站时，在报告命令中增加 `--site /path/to/new-report-site` 和 `--mapping /path/to/candidate-mapping.json`，然后发布或查询部署结果：
 

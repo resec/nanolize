@@ -457,6 +457,8 @@ def _parser():
     report.add_argument("--site", help="Create a new public-safe static graph report directory")
     report.add_argument("--mapping", help="Candidate capability-to-files JSON mapping; missing mappings remain unknown")
     report.add_argument("--json", action="store_true")
+    report.add_argument("--cn", action="store_const", const="zh-CN", dest="language", default="en",
+                        help="Write the report page in Chinese (zh-CN); default English")
     add_repair_arguments(report)
     review = sub.add_parser("review", help="Start an owner-configured live review; the browser Submit action starts each run")
     review.add_argument("path", nargs="?", default=".")
@@ -634,6 +636,8 @@ def _parser():
                         "another), python")
     # The setting of earlier versions: a value is refused with the reason (source_reference.refuse_setting).
     review.add_argument("--source-reference", default=None, help=argparse.SUPPRESS)
+    review.add_argument("--cn", action="store_const", const="zh-CN", dest="language", default="en",
+                        help="Serve the review page in Chinese (zh-CN); default English")
     review.add_argument("--no-runner-trial", action="store_true",
                         help="Skip the trial each job makes as its first step: one small real call of every runner "
                              "that is not the built-in Codex command (a runner that fails it pauses the job, and a "
@@ -1004,6 +1008,7 @@ def main(argv=None):
                 original_replay=_original_replay(args.original_replay),
                 performance=_performance(args.performance),
                 runner_trial=not args.no_runner_trial, unattended=args.unattended,
+                language=args.language,
                 on_submit_code=_submit_code_printer(),
                 pair=args.pair, max_behavior_repairs=_behavior_repairs(args.max_behavior_repairs))
             # What the review says about the manifest's contract (graph_contract.notice) is no part of the receipt printed.
@@ -1131,7 +1136,7 @@ def main(argv=None):
             from .repair_cli import repair_options
             result = create_run_report(args.path, args.verification,
                 installation_path=args.installation, output=args.output, html_output=args.html,
-                site_output=args.site, mapping=args.mapping, **repair_options(args))
+                site_output=args.site, mapping=args.mapping, language=args.language, **repair_options(args))
         elif args.command == "design-tests":
             from .leaf_test_design import design_leaf_tests
             from .repair_cli import read_argv

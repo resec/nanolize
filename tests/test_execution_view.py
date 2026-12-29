@@ -49,7 +49,7 @@ class ExecutionViewTests(unittest.TestCase):
         document = self.generate(config).read_text()
         self.assertEqual(embedded(document)["execution"], config)
         self.assertEqual(embedded(document)["plan"], self.plan)
-        self.assertEqual(document.count("<script"), 4)
+        self.assertEqual(document.count("<script"), 7)  # data, i18n, zh, planner, tree, app, boot
         self.assertNotRegex(document, r'<(?:script|link)[^>]+(?:src|href)=')
 
     def test_public_preview_discards_api_routing_and_any_forged_execution_secrets(self):

@@ -1811,7 +1811,7 @@ test("the page holds what its service and its policy need", () => {
   assert.match(html, /<a class="button" id="detail-link" href="\/detail">/);
   assert.ok(html.includes('<span class="nz-mark"><i class="nz-sym" aria-hidden="true"></i><i class="nz-word">nanolize</i></span>'));
   assert.deepEqual([...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(match => match[1]),
-    ["/wordmark.js", "/run-flow.js", "/run-dashboard.js", "/planner.js", "/progressive-graph.js", "/execution.js", "/understanding-graph.js", "/run-progress.js", "/run-sky.js",
+    ["/i18n.js", "/wordmark.js", "/zh-CN-server.js", "/run-flow.js", "/run-dashboard.js", "/planner.js", "/progressive-graph.js", "/execution.js", "/understanding-graph.js", "/run-progress.js", "/run-sky.js",
       "/run-overview.js"]);
   assert.match(html, /<link rel="icon" id="favicon" href="data:,">/);
   assert.doesNotMatch(html, /<style\b|\sstyle\s*=|\son[a-z]+\s*=|https?:\/\//);

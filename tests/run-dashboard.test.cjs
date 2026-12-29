@@ -5,6 +5,9 @@
 const assert = require("node:assert/strict"), {test} = require("node:test");
 const dashboard = require("../nanolize/assets/run-dashboard.js");
 
+// The page loads the server-text dictionary before the run scripts; Node tests load it here.
+globalThis.NanolizeServerText = require("../nanolize/assets/zh-CN-server.js");
+
 /* A /api/run view with the stage model the server computes for it (run_dashboard.stage_model, whose
    states are tested in test_run_dashboard.py). `model` overrides the model's defaults; `states`
    there maps stage indexes to the states a test needs. STAGES is the server's run_dashboard.STAGES. */
@@ -1384,7 +1387,7 @@ test("Chinese delivery and events keep the job's own summary and messages", () =
   view.events = [{time: "2026-11-08T05:00:00+00:00", stage: "discover", status: "done", message: ""}];
   inChinese(() => {
     const result = flow(view, 5);
-    assert.equal(result.now, "Candidate artifacts are available with verification gaps.");
+    assert.equal(result.now, "候选版本产物可用，但存在验证缺口。");
     assert.equal(result.items[0].label, "结果：完成但有缺口");
     assert.deepEqual(result.items[0].criteria.map(c => c.label), ["行为检查通过", "原版基线就绪", "义务台账完整", "安装检查 — 未配置"]);
     const rows = dashboard.timeline(view);

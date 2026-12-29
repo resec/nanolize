@@ -1372,6 +1372,7 @@ def start_execution_review(
     pair: str | None = None,
     max_behavior_repairs: int | str | None = None,
     locked: list[str] | None = None,
+    language: str = "en",
 ) -> dict[str, Any]:
     """Start a detached owner-configured review; a browser submission starts each job.
 
@@ -1807,6 +1808,7 @@ def start_execution_review(
     _invoke(refuse_setting, source_reference)  # the setting of earlier versions: a value is refused with the reason
     # A review an agent starts through this tool makes the scope check, under the switch of this version.
     return _invoke(operation, path, manifest_path, state_root, base_ref=base_ref, scope_check=ENFORCEMENT,
+        language=language,
         runner_argv=runner_argv, prepare_checks=prepare_checks, candidate_checks=candidate_checks,
         installation_checks=installation_checks, installation_python=installation_python,
         retain_percent=retain_percent, scope_preset=scope_preset, locked=locked,

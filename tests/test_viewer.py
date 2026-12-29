@@ -101,7 +101,7 @@ class CapabilityViewerTests(unittest.TestCase):
             output = Path(temporary) / "view.html"
             write_capability_view(plan, output, {"note": hostile})
             document = output.read_text()
-            self.assertEqual(document.count("<script"), 4)
+            self.assertEqual(document.count("<script"), 7)  # data, i18n, zh, planner, tree, app, boot
             self.assertNotIn("</script><script>globalThis.pwned", document)
             self.assertIn("&lt;/script&gt;&lt;script&gt;", document)
             data = re.search(r'<script id="nanolize-data" type="application/json">(.*?)</script>',

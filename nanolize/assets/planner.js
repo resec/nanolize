@@ -4,6 +4,14 @@
 /* Deterministic planning on the backend's frozen inventory; no source execution. */
 (function (root) {
   "use strict";
+  // A phrase in the page's language: NanolizeI18n.T when the page carries the runtime, else the English
+  // template with its {name} slots filled (tests run without the runtime).
+  const say = (text, values) => {
+    const i18n = typeof NanolizeI18n !== "undefined" ? NanolizeI18n : null;
+    if (i18n && typeof i18n.T === "function") return i18n.T(text, values);
+    return values ? text.replace(/\{(\w+)\}/g, (slot, key) => Object.prototype.hasOwnProperty.call(values, key) ? String(values[key]) : slot) : text;
+  };
+  const counted = (n, one, many) => say(n === 1 ? "{n} " + one : "{n} " + many, {n});
   function compare(a, b) {
     const aa = Array.from(a), bb = Array.from(b);
     for (let i = 0; i < Math.min(aa.length, bb.length); i++) {
@@ -224,25 +232,20 @@
   }
   // What a review says of them, and whether a job will deliver with gaps because of them.
   function leftOutText(left) {
-    const plural = (count, one, many) => count + " " + (count === 1 ? one : many);
-    let text = plural(left.groups, "original check group", "original check groups")
-      + " did not stay in acceptance as written when the manifest was converted: "
-      + plural(left.tests, "test function", "test functions") + " as written.";
-    if (!left.decided) return text + " Regenerate the review to see what became of each.";
-    if (left.criterion) text += " Acceptance criteria again" + (left.scoped ? "" : " in the whole conversion")
-      + " (the file stays a check, or the test was recovered into a new test file): " + left.criterion + ".";
-    if (left.outside) text += " Outside the selected scope with the check that runs them: " + left.outside + ".";
-    if (left.adapt) text += " Run by a check that reaches outside the selected scope and needs adaptation, unverified until it has: "
-      + left.adapt + ".";
-    if (left.migrate) text += " For the job's test design to rewrite through the public interface, unverified until it has: "
-      + left.migrate + ".";
-    if (left.set_aside) text += " Set aside (private structure alone, or no statement): " + left.set_aside + ".";
+    let text = say("{groups} did not stay in acceptance as written when the manifest was converted: {tests} as written.", {
+      groups: counted(left.groups, "original check group", "original check groups"),
+      tests: counted(left.tests, "test function", "test functions")});
+    if (!left.decided) return text + say(" Regenerate the review to see what became of each.");
+    if (left.criterion) text += say(" Acceptance criteria again{scope} (the file stays a check, or the test was recovered into a new test file): {n}.", {scope: left.scoped ? "" : say(" in the whole conversion"), n: left.criterion});
+    if (left.outside) text += say(" Outside the selected scope with the check that runs them: {n}.", {n: left.outside});
+    if (left.adapt) text += say(" Run by a check that reaches outside the selected scope and needs adaptation, unverified until it has: {n}.", {n: left.adapt});
+    if (left.migrate) text += say(" For the job's test design to rewrite through the public interface, unverified until it has: {n}.", {n: left.migrate});
+    if (left.set_aside) text += say(" Set aside (private structure alone, or no statement): {n}.", {n: left.set_aside});
     const whole = left.left_public + left.left_coupled;
-    if (whole) text += " Left acceptance with their check, judged by nothing in a job: " + whole + ", " + left.left_public
-      + " of them using only the public interface.";
-    return text + (left.open === 1 ? " A job whose checks all pass is delivered with gaps while this one remains unverified."
-      : left.open ? " A job whose checks all pass is delivered with gaps while any of these " + left.open
-        + " remain unverified, and reports how many." : " None of them stays unverified, so they add no gap to a job.");
+    if (whole) text += say(" Left acceptance with their check, judged by nothing in a job: {whole}, {public} of them using only the public interface.", {whole, public: left.left_public});
+    return text + (left.open === 1 ? say(" A job whose checks all pass is delivered with gaps while this one remains unverified.")
+      : left.open ? say(" A job whose checks all pass is delivered with gaps while any of these {n} remain unverified, and reports how many.", {n: left.open})
+        : say(" None of them stays unverified, so they add no gap to a job."));
   }
 
   /* ------------------------------ kept as the original's, and not in this edition ------------------------------
