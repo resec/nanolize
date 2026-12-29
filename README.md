@@ -236,7 +236,7 @@ Replace `~/.claude/skills` above with your harness's skill directory (keep `refe
 
 ### Option 3 (*nanolize*): Stay nano - Rewrite any repo into a nano one
 
-You need **Python 3.11+ and Git**. On Linux, Claude Code and Antigravity runners use bubblewrap (`bwrap`) by default. All `product=video` renders require it.
+You need **Python 3.11+ and Git**. On Linux, Claude Code, Antigravity and DSH (`agent=dsh`, DeepSeek Harness v0.4.0-rc.1 or later with a DeepSeek API key in the file its settings name as `api_key_file`) runners use bubblewrap (`bwrap`) by default. All `product=video` renders require it.
 
 Install the CLI and plugin once, then use `nanolize doctor` to check the prerequisites you specify for your repository.
 

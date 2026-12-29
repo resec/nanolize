@@ -1,40 +1,40 @@
 {
  "texts": {
   "author": {
-   "texts": 244,
-   "sha256": "9a5c2de7f0064708464f5ae2daea542bfe77ece4270bed569a118618f5e792a8"
+   "texts": 245,
+   "sha256": "38d9cd710e5de4b480722eff02e0a2352e4f2aaa114e5a353ed667940a1b9c8a"
   },
   "controller": {
-   "texts": 327,
-   "sha256": "d1b384202e3b50e24081f599c9e5788ba8ca9522731751aa82f5fb9cee3d0f7a"
+   "texts": 329,
+   "sha256": "a35416512c057b885acfa214a973944594e649061c229bd679a859375fc8062c"
   },
   "examiner": {
-   "texts": 11,
-   "sha256": "6105205263042d52f3b48c98d7b087a082faebf44df4c492a0313306bdf07abd"
+   "texts": 13,
+   "sha256": "1ea55f4d6a9a4ab90dd1cd8ec94494d94cf9856bda0034ac682b22a88ec4de8f"
   },
   "solver": {
-   "texts": 11,
-   "sha256": "6105205263042d52f3b48c98d7b087a082faebf44df4c492a0313306bdf07abd"
+   "texts": 13,
+   "sha256": "1ea55f4d6a9a4ab90dd1cd8ec94494d94cf9856bda0034ac682b22a88ec4de8f"
   },
   "judge": {
-   "texts": 16,
-   "sha256": "d89a19a8779349d662c6d71de908bb7e2a0a7bcf4d5259a68ca04aee6034d71d"
+   "texts": 18,
+   "sha256": "2ffed5406c71a0ff3f11410628e1d1212fc1b3ea8d47afc1bc16e5f211757e4c"
   },
   "test_challenger": {
-   "texts": 63,
-   "sha256": "2ed498fd16fe15739f81c467aaa3c0e961ade742cc8c21d5dfd40fe6ec00c5b9"
+   "texts": 65,
+   "sha256": "86c594aa2b8078750cce3e63a6c05d8392acacdd9cce44214ed066eaabf434e5"
   },
   "test_designer": {
-   "texts": 155,
-   "sha256": "d61cacc2a4c035e1f14b0f454888d416a54748b7024c87831b600283ecc70413"
+   "texts": 157,
+   "sha256": "fd8d0b141b961e33eb45ff78fdf642d4e4af2737495093f2055c919be1fcafc0"
   },
   "test_reviewer": {
-   "texts": 19,
-   "sha256": "154ace0cdebf82902ef00747f51a1b9659135d925e040ef363b96dc3e82fd298"
+   "texts": 21,
+   "sha256": "9357cd6b816cf6511b42af14a9103745e67528310f149bc7df601e70faf0e592"
   },
   "review_chat": {
-   "texts": 75,
-   "sha256": "90a1f0ce989f5d242bcaa9d5e4652c4f2b279b2b224776a5f65c6165271ef5f2"
+   "texts": 77,
+   "sha256": "f5163ac433ad09ad79d2d18314c650e308f911f85db44c2596fbc69bbbcc54b9"
   },
   "host": {
    "texts": 1406,

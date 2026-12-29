@@ -1,6 +1,6 @@
 ---
 name: nanolize
-description: Short entry point. `$nanolize <folder> [model=NAME] [effort=LEVEL] [agent=codex|claude|agy|pi] [unattended=on|off] [performance=on|off] [parallel=on|off] [pair=on|off] [account=NAME] [partition=NAME] [qos=NAME] [gpu_partition=NAME] [gpu_qos=NAME] [public=on|off] [scope=core|all] [index=on|off|require] [carry=auto|PATHS] [untested=keep|rewrite|drop] [product=video] [render=COMMAND] [accept=visual|exact] [sizes=one|all] [render_batches=N] [--cn]` starts the full nanolize run on that folder immediately, with defaults for everything else, and opens the live six-stage progress page (in Chinese with `--cn`). In Claude Code, `agy` (`/nanolize`) or Pi, invoke this skill of the nanolize package/plugin with the same arguments. `$nanolize stop [--all]` stops what earlier runs left running.
+description: Short entry point. `$nanolize <folder> [model=NAME] [effort=LEVEL] [agent=codex|claude|agy|pi|dsh] [unattended=on|off] [performance=on|off] [parallel=on|off] [pair=on|off] [account=NAME] [partition=NAME] [qos=NAME] [gpu_partition=NAME] [gpu_qos=NAME] [public=on|off] [scope=core|all] [index=on|off|require] [carry=auto|PATHS] [untested=keep|rewrite|drop] [product=video] [render=COMMAND] [accept=visual|exact] [sizes=one|all] [render_batches=N] [--cn]` starts the full nanolize run on that folder immediately, with defaults for everything else, and opens the live six-stage progress page (in Chinese with `--cn`). In Claude Code, `agy` (`/nanolize`) or Pi, invoke this skill of the nanolize package/plugin with the same arguments. `$nanolize stop [--all]` stops what earlier runs left running.
 ---
 
 # `$nanolize <folder>`: start a run with defaults
@@ -51,12 +51,13 @@ sockets and network access that the sandbox blocks.
   nothing into the folder and commits nothing on the user's branch: what has to be
   committed before a job goes to a branch of nanolize's own, **What the invocation
   authorizes**.)
-- `agent=codex|claude|agy|pi` (default: the kind of agent you are): which agent the job's runners
+- `agent=codex|claude|agy|pi|dsh` (default: the kind of agent you are): which agent the job's runners
   are — the author, the controller and the designers of leaf tests. Started from Codex the
   default is `codex`; started from Claude Code it is `claude`; started from Antigravity CLI
-  it is `agy`; started from Pi it is `pi`. `codex` uses nanolize's built-in commands; `claude`,
-  `agy` and `pi` use the adapters that ship in `nanolize.runners` (**With `agent=claude`**,
-  **With `agent=agy`** and **With `agent=pi`** below). A job's runners are all of one kind. With `codex`
+  it is `agy`; started from Pi it is `pi`; started from DSH it is `dsh`. `codex` uses
+  nanolize's built-in commands; `claude`, `agy`, `pi` and `dsh` use the adapters that ship in
+  `nanolize.runners` (**With `agent=claude`**, **With `agent=agy`**, **With `agent=pi`** and
+  **With `agent=dsh`** below). A job's runners are all of one kind. With `codex`
   there is no settings file and no list of paths to hide: a Codex session runs under a
   profile that keeps the job's state, the original checkout, the account's logins and
   the agents' saved sessions from it, and reads everything else on the machine. So
@@ -68,17 +69,19 @@ sockets and network access that the sandbox blocks.
   on, and say in the final summary that those copies were readable.
 - `model=NAME`: the job's runners use this model. When absent, Codex runners use the owner's
   configured Codex default, Claude Code runners use `claude-fable-5-2`, Antigravity CLI
-  runners use `gemini-4-neon` (the adapters' own defaults), and Pi runners use the owner's
-  configured Pi default (in Pi, `provider/id` selects both provider and model). (For the roles
+  runners use `gemini-4-neon` (the adapters' own defaults), Pi runners use the owner's
+  configured Pi default (in Pi, `provider/id` selects both provider and model), and DSH
+  runners use `deepseek-flash` (with provider `deepseek-official`). (For the roles
   beside the author, nanolize reads the model and the reasoning level from the owner's Codex
   configuration and passes them itself; nothing else of that configuration reaches those
   sessions.)
 - `effort=low|medium|high|xhigh|max` (default `high`; `xhigh` for `agent=agy`; `agent=claude`,
-  `agent=agy` or `agent=pi` only; `agent=pi` also takes `off|minimal`): how hard every session of the
-  job's runners reasons. The Claude Code and Antigravity CLI adapters pass it as `--effort` (for
-  `agent=agy`, omit it if `model` ends with an effort suffix like `gemini-4-neon-xhigh`); the Pi
-  adapters pass it as `--thinking`. If it comes with `agent=codex`, stop and say that Codex runners
-  keep the reasoning setting of the owner's Codex configuration.
+  `agent=agy` or `agent=pi` only; `agent=pi` also takes `off|minimal`; `agent=dsh` takes
+  `off|low|high|max`): how hard every session of the job's runners reasons. The Claude Code and
+  Antigravity CLI adapters pass it as `--effort` (for `agent=agy`, omit it if `model` ends with
+  an effort suffix like `gemini-4-neon-xhigh`); the Pi adapters pass it as `--thinking`; the DSH
+  adapters pass it as the profile's `reasoningEffort`. If it comes with `agent=codex`, stop and
+  say that Codex runners keep the reasoning setting of the owner's Codex configuration.
 - `unattended=on|off` (default `off`): with `on` nobody will press Submit or answer while
   the run goes. You start the review with `unattended=True`, submit the selection the
   options name yourself with the `submit_code` of its receipt, and follow **When the run is
@@ -427,16 +430,17 @@ stage 01 has ended, with `unattended=on` or without
   [...]}` with `performance=on` (the claims of nanolize-run's stage 01, step 10; an empty
   list when the project declares none), and nothing for it with `off`;
   `controller_policy={"parallel": {"enabled": true}}` only with `parallel=on` (with
-  `agent=claude`, `agent=agy` or `agent=pi` that key goes beside the policy's `runner_argv`).
+  `agent=claude`, `agent=agy`, `agent=pi` or `agent=dsh` that key goes beside the policy's
+  `runner_argv`).
   With `model=NAME`, also pass
   `runner_argv=["codex", "exec", "--json", "--disable", "plugins", "--disable", "apps",
   "--sandbox", "workspace-write", "-c", "approval_policy=\"never\"", "-m", NAME, "--cd",
   "{worktree}", "-"]` (keep both `--disable` flags: the runner must not load your plugins,
   nanolize's own tools included; and keep `--sandbox workspace-write`: by that mode nanolize
   knows to start the session under a profile that also keeps it from reading the job state
-  and the original). These are the `agent=codex` values; `agent=claude`, `agent=agy`
-  and `agent=pi` pass the adapters' commands instead (the section of each: **With `agent=claude`**,
-  **With `agent=agy`**, **With `agent=pi`**).
+  and the original). These are the `agent=codex` values; `agent=claude`, `agent=agy`,
+  `agent=pi` and `agent=dsh` pass the adapters' commands instead (the section of each:
+  **With `agent=claude`**, **With `agent=agy`**, **With `agent=pi`**, **With `agent=dsh`**).
 - With either kind of agent, `start_execution_review` also gets `pair="on"` or `pair="off"`
   only with that option, and nothing for it without (the run is then one job); and the
   `check_executor` that step 9
@@ -606,6 +610,72 @@ same structure and sandbox rules as **With `agent=claude`** above:
    `"parallel": {"enabled": true}` in that object) and `check_validation={"runner_argv":
    [P, "-P", "-m", "nanolize.runners.pi_role", "--settings", S, "{result_path}",
    "{schema_path}"]}`. Keep `-P` on every command.
+
+## With `agent=dsh`
+
+The job's runners are headless DeepSeek Harness sessions started by the adapters in
+`nanolize.runners` (`dsh_author`, `dsh_controller`, `dsh_role`). They need the `dsh` command
+(DeepSeek Harness v0.4.0-rc.1 or later) on the PATH of the nanolize server and the adapters,
+and a file holding a DeepSeek API key named by `api_key_file` below: the headless profile
+disables the desktop sign-in and the managed credential store, and nanolize starts a job's
+runners with an environment that carries no API keys, so the adapter reads the key from that
+file and sets `DEEPSEEK_API_KEY` in each session's environment (a key exported where the
+adapter starts still works outside a job, as the fallback).
+
+1. `<working root>/dsh-runners.json`, with the same `hide`, `expose`, `record_dir`, `path` and
+   `author`/`role` blocks as **With `agent=pi`** above:
+
+   ```json
+   {"model": null, "provider": null, "effort": "high",
+    "api_key_file": "<path to a file whose first line is the DeepSeek API key>",
+    "hide": ["<folder>", "<working root>", "<working root>/state/code-index",
+             "~/.cache/nanolize"],
+    "expose": ["<working root>/test-env"],
+    "record_dir": "<working root>/model-calls",
+    "author": {"base_python": "<working root>/test-env/bin/python",
+               "dependencies": "<the site-packages directory of test-env>",
+               "forbidden_in_dependencies": ["<the target's modules>"]},
+    "role": {"path": ["<working root>/test-env/bin"]}}
+   ```
+
+   Set `"model"` to the value of `model=` (or `null` for `deepseek-flash`, the profile's
+   default) and `"effort"` to the value of `effort=` (`off`, `low`, `high`, `max`; default
+   `high`). `"provider"` is optional and requires `"model"`; it defaults to
+   `deepseek-official`. `"api_key_file"` is an absolute path (or `~/...`), kept readable by
+   the owner only (mode 0600); the adapter reads its first line for every call. Every call
+   starts `dsh --profile headless --json` with a generated
+   `--patch` overlay: it turns off DSH's instruction files (AGENTS.md), skills, subagents and
+   team tools, web tools, background jobs, plan/goal/todo tools, session titles and auxiliary
+   model calls, MCP resources, and keeps only the role's tools (`author`: bash, read, edit,
+   write; `controller`: bash, read; `role`: bash, read, write; `grep` and `glob` come from one
+   DSH plugin and are listed together). Each call gets its own temporary `DSH_HOME`, so the
+   account's saved sessions and settings never enter a job session, and runs with
+   `--approval-policy never`. Inside bubblewrap the outer sandbox is the boundary and dsh runs
+   with `--permission-mode danger-full-access`; with `"sandbox": "none"` dsh's own platform
+   sandbox confines the commands instead (`workspace-write`, or `read-only` for the
+   controller). An optional top-level `"permission_mode"` (`workspace-write`, `read-only` or
+   `danger-full-access`; null by default) overrides that choice: where dsh's platform sandbox
+   is unavailable on the host, its tools answer `SANDBOX_UNAVAILABLE`; set it to
+   `danger-full-access` only when another boundary (a container, for one) already confines the
+   job. The `~/.dsh` directory is kept back by every sandbox. Apply the same Python /
+   Node / other-language `author`, `role`, `hide`, `expose` and `path` rules as **With
+   `agent=claude`** above.
+2. Try the runners (step 8 of stage 01 in nanolize-run) with the exact commands of step 3.
+3. With P the Python interpreter the nanolize server runs in (`runtime.nanolize_python` in
+   `task_doctor`) and S the settings file `<working root>/dsh-runners.json`, pass to
+   `start_execution_review`:
+   `runner_argv=[P, "-P", "-m", "nanolize.runners.dsh_author", "--settings", S]`,
+   `controller_policy={"runner_argv": [P, "-P", "-m", "nanolize.runners.dsh_controller",
+   "--settings", S, "{result_path}", "{schema_path}"]}` (with `parallel=on` also
+   `"parallel": {"enabled": true}` in that object) and `check_validation={"runner_argv":
+   [P, "-P", "-m", "nanolize.runners.dsh_role", "--settings", S, "{result_path}",
+   "{schema_path}"]}`. Keep `-P` on every command.
+
+   DSH's `--json` stream reports usage per step and omits a step's usage when an attempt
+   reported none; the adapters then record the call's usage as partial. A shell command's
+   exit code is read from dsh's `[exit code: N]` marker on the result's last line; a result
+   longer than the stream's 8 KiB cap may lose that line (the tool result's error status
+   still marks a failed tool). DSH reports no cost.
 
 ## Then run the workflow
 

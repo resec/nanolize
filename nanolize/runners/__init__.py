@@ -6,8 +6,9 @@
 A job calls its author, its controller and the roles that answer with one JSON object through
 commands the owner names (runner_argv). The modules here are such commands for Claude Code
 (``claude_author``, ``claude_controller``, ``claude_role``), for Antigravity CLI
-(``agy_author``, ``agy_controller``, ``agy_role``) and for Pi (``pi_author``,
-``pi_controller``, ``pi_role``), each run as
+(``agy_author``, ``agy_controller``, ``agy_role``), for Pi (``pi_author``,
+``pi_controller``, ``pi_role``) and for DSH (``dsh_author``, ``dsh_controller``,
+``dsh_role``), each run as
 ``python -P -m nanolize.runners.<name> --settings FILE ...``. nanolize never chooses one by itself.
 
 This module holds only what the rest of nanolize needs to know about such a command without

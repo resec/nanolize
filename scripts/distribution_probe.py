@@ -51,7 +51,8 @@ EXPECTED_ASSETS = {"viewer.html", "viewer.css", "viewer.js", "planner.js", "exec
                    "theme.css", "theme-assets.css", "theme-fonts-LICENSE.txt", "wordmark.js"}
 EXPECTED_RUNNERS = ("claude_author", "claude_controller", "claude_role",
                     "agy_author", "agy_controller", "agy_role",
-                    "pi_author", "pi_controller", "pi_role")
+                    "pi_author", "pi_controller", "pi_role",
+                    "dsh_author", "dsh_controller", "dsh_role")
 EXPECTED_PROMPTS = {
     "author.prompt", "author.prompt.controller_job", "author.contract.instructions", "author.policy.objective",
     "author.policy.advisory", "author.feedback.repair", "author.feedback.metadata", "author.knowledge.retrieval",

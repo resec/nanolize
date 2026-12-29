@@ -62,14 +62,14 @@ OWNERS = (".ssh", ".gnupg", ".pki", ".aws", ".azure", ".oci", ".kube", ".docker"
           ".codex", ".gemini", ".claude", ".claude.json", ".claude.json.backup", ".pi", ".cursor", ".config/Cursor", ".copilot",
           ".config/github-copilot", ".config/opencode", ".local/share/opencode", ".aider.conf.yml",
           ".aider.chat.history.md", ".aider.input.history", ".continue", ".codeium", ".windsurf", ".qwen", ".kiro",
-          ".cline", ".openhands", ".config/goose", ".local/share/goose", ".config/amp", ".amp")
+          ".cline", ".openhands", ".config/goose", ".local/share/goose", ".config/amp", ".amp", ".dsh")
 # Not passed on into a sandbox: they name places of the account that the sandbox does not hold (its
 # sockets and agents, its temporary directory, where it keeps its settings and caches), and what
 # the job told its own processes alone.
 OUTSIDE = ("XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_RUNTIME_DIR",
            "DBUS_SESSION_BUS_ADDRESS", "DBUS_SYSTEM_BUS_ADDRESS", "SSH_AUTH_SOCK", "SSH_AGENT_PID", "GPG_AGENT_INFO",
            "TMPDIR", "TEMP", "TMP", "CODEX_HOME", "PI_CODING_AGENT_DIR", "PI_CODING_AGENT_SESSION_DIR",
-           "TMUX", "TMUX_PANE", "TMUX_TMPDIR", "STY", "SCREENDIR",
+           "TMUX", "TMUX_PANE", "TMUX_TMPDIR", "STY", "SCREENDIR", "DSH_HOME",
            "DOCKER_HOST", "CONTAINER_HOST")
 PROBE = 30  # seconds the sandbox program gets to show what it can do (processes, usable)
 TRIES = 3   # times it is asked before "it cannot" is believed: a machine that is busy for a moment can
@@ -257,7 +257,7 @@ def kept_back():
         places += [Path(SOCKETS % os.getuid()), adapters(), agy_adapters()]
         if os.path.isabs(os.environ.get("TMUX_TMPDIR", "")):
             places.append(Path(os.environ["TMUX_TMPDIR"]) / ("tmux-%d" % os.getuid()))
-    for name in ("CODEX_HOME", "PI_CODING_AGENT_SESSION_DIR", "XDG_RUNTIME_DIR", "SCREENDIR"):
+    for name in ("CODEX_HOME", "PI_CODING_AGENT_SESSION_DIR", "DSH_HOME", "XDG_RUNTIME_DIR", "SCREENDIR"):
         if os.path.isabs(os.environ.get(name, "")):
             places.append(Path(os.environ[name]))
     return list(dict.fromkeys(real(place) for place in places))
