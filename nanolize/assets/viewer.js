@@ -5,6 +5,17 @@
   "use strict";
   const payload = JSON.parse(document.getElementById("nanolize-data").textContent);
   const original = payload.plan, verification = payload.verification;
+  // The page language the advice agent is asked in ("en" or "zh-CN"); the script's own dictionary.
+  function pageLanguage() {
+    try {
+      if (typeof NanolizeI18n !== "undefined" && NanolizeI18n && NanolizeI18n.getLocale) {
+        const said = NanolizeI18n.getLocale();
+        if (said === "zh-CN" || said === "en") return said;
+      }
+    } catch (_) { /* no runtime on the page */ }
+    const lang = typeof document !== "undefined" && document.documentElement ? document.documentElement.lang : "en";
+    return lang === "zh-CN" ? "zh-CN" : "en";
+  }
   /* ------------------------------ the review of a product manifest ------------------------------
      A manifest that declares a product has no selection: what its commands render is the contract, its
      capability tree is generated (one root and one capability for each unit) and reviewed by nobody, and its job
@@ -276,7 +287,7 @@
       if (!client || advising) return;
       advising = true; adviceStarted = Date.now(); adviceTick = setInterval(() => { if (advising) adviceNote.textContent = waitingWords(); }, 1000);
       showAdvice();
-      const answer = await client.advice({locked: requested.locked, excluded: requested.excluded, carried: requested.carried}, "en", more);
+      const answer = await client.advice({locked: requested.locked, excluded: requested.excluded, carried: requested.carried}, pageLanguage(), more);
       clearInterval(adviceTick); advising = false;
       if (answer.status === "done") advised = answer;
       showAdvice();

@@ -999,7 +999,8 @@ def start_execution_review(path, manifest_path, state_root, base_ref="HEAD", run
                            check_executor=None, known_unstable_checks=None, max_total_tokens=None, carry=None,
                            original_overlap=None, runner_trial=False, unattended=False, on_submit_code=None,
                            original_replay=None, performance=None,
-                           pair=None, max_behavior_repairs=DEFAULT_MAX_BEHAVIOR_REPAIRS, scope_check=None):
+                           pair=None, max_behavior_repairs=DEFAULT_MAX_BEHAVIOR_REPAIRS, scope_check=None,
+                           language="en"):
     """Start a detached, owner-configured review without starting a nanolize job.
 
     The review's page is served on loopback unless ``public`` asks for a public one. The receipt's
@@ -1042,6 +1043,8 @@ def start_execution_review(path, manifest_path, state_root, base_ref="HEAD", run
     also when the check cannot be made."""
     _require_execution(allow_execution)
     audit = None
+    from .viewer import _language
+    language = _language(language)
     if type(unattended) is not bool:
         raise ValueError("unattended must be a boolean")
     if scope_check is not None:
@@ -1190,7 +1193,7 @@ def start_execution_review(path, manifest_path, state_root, base_ref="HEAD", run
     options.update(base_ref=controller.plan["git_head"], check_executor=controller._config["check_executor"])
     config = {"path": str(controller.root), "manifest": controller.plan["manifest"],
         "state_root": str(Path(state_root).expanduser().resolve()), "controller": options,
-        "api_only": bool(api_only), "port": port, "review_id": review_id,
+        "api_only": bool(api_only), "port": port, "review_id": review_id, "language": language,
         "auth_token": auth_token, "control_token": control, "page_key": page_key, "submit": submit,
         "unattended": unattended, "public": public, "public_origin": public_origin, "cloudflared": cloudflared,
         "public_max_jobs": public_max_jobs, "public_port": public_port,
@@ -1883,7 +1886,7 @@ def _worker():
         execution = {"mode": "api", "submit_url": "/api/jobs",
             "operation_contract_digest": controller.operation_contract_digest,
             "review_id": config["review_id"]}
-        write_capability_view(shown, output, execution=execution)
+        write_capability_view(shown, output, execution=execution, language=config.get("language", "en"))
         _save_plan(directory, shown, execution)
         document = output.read_bytes()
     server = ReviewServer(controller, port=config["port"], api_only=config["api_only"],

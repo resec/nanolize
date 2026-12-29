@@ -1202,7 +1202,7 @@
     unstable_observations: "观测结果不稳定",
     // how a product job's comparison of renders ended (run_flow.GOOD and BAD: compare_product), as the flow says it
     identical: "完全相同", within_tolerance: "在容差之内", within_bounds: "在上限之内", different: "不同", not_built: "没有构建成功",
-    not_compared: "没有比较"};
+    not_compared: "没有比较", inconclusive: "无结论"};
   for (const [key, value] of Object.entries(ENUM_WORDS)) ZH[key] = value;
   // Counted nouns; Chinese uses a measure word and no plural.
   const ZH_NOUNS = {"check": "{n} 项检查", "group": "{n} 组", "output comparison": "{n} 项输出比对",
@@ -4178,8 +4178,19 @@
     // Another page may load this script for what it exports (the trajectory page draws the function graph with
     // run-graph.js, which shares this script's words): only a page that has the run page's flow is the run page.
     if (!doc.getElementById("flow")) return null;
-    setLocale(doc.documentElement.lang);  // the server picks the page language per run
+    // The page language: a saved choice or ?lang= overrides the language the run was opened with.
+    const I18N = win.NanolizeI18n;
+    if (I18N && typeof I18N.resolve === "function") {
+      const preferred = I18N.resolve(doc, win);
+      if (preferred && preferred !== doc.documentElement.lang) doc.documentElement.lang = preferred;
+    }
+    const pageLang = doc.documentElement.lang === "zh-CN" ? "zh-CN" : "en";
+    setLocale(pageLang);  // the server picks the page language per run; a saved choice may override it
     translatePage(doc);
+    if (I18N && typeof I18N.mountSwitch === "function") {
+      const box = doc.getElementById("language-switch");
+      if (box) I18N.mountSwitch(box, pageLang, value => I18N.switchWithReload(value, win), doc);
+    }
     const $ = id => doc.getElementById(id);
     function h(tag, cls, ...children) {
       const node = doc.createElement(tag);

@@ -88,3 +88,9 @@ body::before {
    page. */
 .nz-word { font-family: var(--sans); font-style: italic; text-transform: lowercase; }
 .nz-mark .nz-word { font-style: normal; }
+
+/* Page language switch (i18n.js): an EN / Chinese pair in a page header. */
+.nz-lang{display:inline-flex;align-items:center;gap:2px;border-radius:999px;padding:2px;vertical-align:middle}
+.nz-lang-btn{border:0;background:transparent;color:inherit;font:inherit;font-size:.78rem;line-height:1;padding:.32em .58em;border-radius:999px;cursor:pointer;opacity:.68}
+.nz-lang-btn:hover{opacity:1}
+.nz-lang-btn.active{background:rgba(127,127,127,.24);opacity:1;font-weight:600}

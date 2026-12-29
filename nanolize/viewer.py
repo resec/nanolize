@@ -81,11 +81,24 @@ def _human_payload(value):
     return value
 
 
-def render_page(title, payload, *, report=False, style="", template=lambda document: document) -> str:
+LANGUAGES = ("en", "zh-CN")
+
+
+def _language(value):
+    if value not in LANGUAGES:
+        raise ValueError("language must be one of: " + ", ".join(LANGUAGES))
+    return value
+
+
+def render_page(title, payload, *, report=False, style="", template=lambda document: document,
+                language="en") -> str:
     """viewer.html with the packaged styles and scripts and ``payload`` as inert JSON.
 
     ``template`` adjusts the page markup before the placeholders are filled; ``style`` is appended.
+    ``language``: "en" or "zh-CN", the page's language (its <html lang> and the dictionary the
+    page scripts translate through; the reader can switch it on the page and the choice is kept).
     """
+    language = _language(language)
     assets = files("nanolize").joinpath("assets")
 
     def read(*names):
@@ -93,8 +106,13 @@ def render_page(title, payload, *, report=False, style="", template=lambda docum
     report_style, report_script = (["report.css"], ["report.js"]) if report else ([], [])
     replacements = {
         "__NANOLIZE_TITLE__": html.escape(str(title)),
+        "__NANOLIZE_LANG__": language,
         "__NANOLIZE_STYLE__": read("theme-assets.css", "theme.css", "viewer.css", *report_style, "planner-theme.css") + style,
         "__NANOLIZE_DATA__": _script_json(payload),
+        "__NANOLIZE_I18N__": read("i18n.js"),
+        # ASCII only in the page source: an English page keeps no Chinese character (its tests hold that),
+        # and the dictionary still reaches the script as the reader switches to Chinese.
+        "__NANOLIZE_ZH__": read("zh-CN.js").encode("ascii", "backslashreplace").decode("ascii"),
         "__NANOLIZE_PLANNER__": read("planner.js"),
         "__NANOLIZE_TREE__": read("tree-layout.js", "function-tree.js", "progressive-graph.js", "semantic-zoom.js",
                                   "understanding-graph.js"),
@@ -108,12 +126,13 @@ def render_page(title, payload, *, report=False, style="", template=lambda docum
 
 def write_capability_view(
     plan: dict, output_path: str | Path, verification: dict | None = None,
-    execution: dict | None = None, report: dict | None = None,
+    execution: dict | None = None, report: dict | None = None, language="en",
 ) -> str:
     """Write a self-contained HTML preview, refusing to replace any existing path.
 
     Without execution routing, the viewer only exports decisions. A configured
     service must independently authorize and recompute submitted decisions.
+    ``language``: the page's language ("en" or "zh-CN"); a saved page keeps it as its default.
     """
     if not isinstance(plan, dict) or plan.get("operation") != "capability_plan":
         raise ValueError("Expected a capability_plan result")
@@ -136,7 +155,8 @@ def write_capability_view(
     if destination.exists() or destination.is_symlink():
         raise FileExistsError(f"Refusing to overwrite existing path: {destination}")
 
-    document = render_page(plan.get("name", "Capability plan"), _human_payload(payload), report=report is not None)
+    document = render_page(plan.get("name", "Capability plan"), _human_payload(payload), report=report is not None,
+                           language=language)
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary_path = None
     try:
