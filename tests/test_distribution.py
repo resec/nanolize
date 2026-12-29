@@ -44,6 +44,10 @@ class DistributionTests(unittest.TestCase):
                  ".codex-plugin/plugin.json": '{"version":"1.0.0"}',
                  ".codex-plugin/mcp.json": '{"mcpServers":{}}',
                  ".claude-plugin/plugin.json": '{"version":"1.0.0"}',
+                 ".dsh-plugin/package.json": '{"name":"dsh-nanolize","version":"0.1.0"}',
+                 ".dsh-plugin/index.js": "export function apply() {}\n",
+                 ".dsh-plugin/cordis.patch.yml": "- insert: []\n",
+                 ".dsh-plugin/skills/simplify-code/SKILL.md": "# Public skill\n",
                  "nanolize/skills/simplify-code/SKILL.md": "# Public skill\n",
                  "scripts/plugin_mcp_launcher.py": "# matching launcher\n",
                  "LICENSE": "MIT\n", "README.md": "# Public installation\n",
@@ -70,6 +74,10 @@ class DistributionTests(unittest.TestCase):
         self.assertIn(".pi/extensions/nanolize.ts", names)
         self.assertIn(".codex-plugin/plugin.json", names)
         self.assertIn(".claude-plugin/plugin.json", names)
+        self.assertIn(".dsh-plugin/package.json", names)
+        self.assertIn(".dsh-plugin/index.js", names)
+        self.assertIn(".dsh-plugin/cordis.patch.yml", names)
+        self.assertIn(".dsh-plugin/skills/simplify-code/SKILL.md", names)
         self.assertIn("nanolize/skills/simplify-code/SKILL.md", names)
         self.assertIn("scripts/plugin_mcp_launcher.py", names)
         self.assertIn("docs/reliable-workflows.md", names)
@@ -132,7 +140,8 @@ class DistributionTests(unittest.TestCase):
         valid = self.plugin()
         for index, name in enumerate(("package.json", ".pi/extensions/nanolize.ts", "mcp_config.json",
                                       ".antigravity-plugin/plugin.json", ".codex-plugin/plugin.json",
-                                      ".claude-plugin/plugin.json")):
+                                      ".claude-plugin/plugin.json", ".dsh-plugin/package.json",
+                                      ".dsh-plugin/index.js", ".dsh-plugin/cordis.patch.yml")):
             with self.subTest(name=name):
                 path = self.base / ("without-" + str(index) + ".zip")
                 with zipfile.ZipFile(valid) as source, zipfile.ZipFile(path, "x") as archive:

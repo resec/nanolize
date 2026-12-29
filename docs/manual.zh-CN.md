@@ -283,6 +283,28 @@ nanolize 有更新之后，重新安装运行时并刷新插件：先 `claude pl
 
 在目标仓库所在目录启动 `agy` 后输入 `/nanolize tqdm`，支持与上文相同的选项（`model=NAME`、`effort=LEVEL`、`agent=agy|codex|claude`、`unattended=on`、`performance=on`、`parallel=on`、`pair=on`、`account=NAME`、`partition=NAME`、`qos=NAME`、`gpu_partition=NAME`、`gpu_qos=NAME`、`public=on`、`scope=all`、`index=off`、`carry=auto`、`untested=keep`、`--cn`）；`/nanolize stop` 停止遗留进程，另外两个 skill 是 `/nanolize-run` 和 `/simplify-code`。从 Antigravity CLI 启动时，作业 runner 默认使用 `agent=agy`，通过 `nanolize.runners.agy_author`、`agy_controller`、`agy_role` 启动隔离的无头 `agy` 会话（默认模型 `gemini-4-neon`、effort `xhigh`），每次调用使用独立临时 `HOME`、剥离了 `refresh_token` 的登录副本以及禁用插件/MCP/子 agent 委派的受限 agent 配置。Linux 上支持 `bwrap` 沙箱，也支持在无 `bwrap` 环境显式配置 `"sandbox": "none"`。全局卸载运行 `agy plugin uninstall nanolize`。
 
+### 作为 DeepSeek Harness 插件安装
+
+[.dsh-plugin](../.dsh-plugin/README.md) 目录是一个 DeepSeek Harness（dsh）组合包 `dsh-nanolize`，提供同样的四个 skill（`nanolize`、`nanolize-run`、`nanolize-product`、`simplify-code`）和 `nanolize` MCP server。已在 dsh 0.4.0-rc.1 上验证。
+
+1. 先安装匹配版本的 Python 运行时，确保 dsh 启动时的 `PATH` 中有 `nanolize`：
+
+   ```bash
+   uv tool install --python 3.12 git+https://github.com/NVlabs/nanolize.git
+   ```
+
+2. 把组合包加入 profile（把 `main` 换成 commit 哈希即可固定版本；`path:` 指向本仓库内的包目录）：
+
+   ```bash
+   dsh plugin --profile web add 'git+https://github.com/NVlabs/nanolize.git#main&path:/.dsh-plugin'
+   ```
+
+   在本仓库的检出目录里，`dsh plugin --profile web add "file:$PWD/.dsh-plugin"` 可以安装当前工作副本。`dsh plugin add` 会安装这个包，并把组合包加入 profile 的 `dsh.profile.bundles` 启用；安装后重启 profile。
+
+3. 在仓库所在目录启动的 dsh 对话中，输入 `/nanolize tqdm` 并加与上文相同的选项，或让 `skill` 工具按任务描述加载对应 skill。插件的工具是 `mcp__nanolize__*`：MCP server 行采用按需加载工具（agent 先调用 `mcp__nanolize__load_tools`），单次调用超时 30 分钟。`headless` profile 没有 MCP manager，因此在那里这个组合包只添加 skill。
+
+插件加载时会执行 `nanolize --version` 做校验：命令不存在或不是 nanolize 1.2 时，会打印包含安装命令的警告。插件自身的版本（独立于 nanolize）就是组合包的 semver 版本。
+
 ## 产物模式：以仓库渲染出的成片为准
 
 仓库的目的就是渲染一段视频时（用代码做的短片、动画、可视化），输入 `$nanolize <文件夹> product=video`，可以再加 `render="<命令>"`、`accept=visual|exact` 和 `sizes=one|all`。这是另一种运行方式；不带这个选项的运行和以前完全一样：

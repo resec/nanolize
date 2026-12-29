@@ -296,6 +296,28 @@ This repository ships a native Antigravity plugin manifest ([.antigravity-plugin
 
 In an Antigravity CLI conversation started next to the target repository, type `/nanolize tqdm`, followed by the same options (`model=NAME`, `effort=LEVEL`, `agent=agy|codex|claude`, `unattended=on`, `performance=on`, `parallel=on`, `pair=on`, `account=NAME`, `partition=NAME`, `qos=NAME`, `gpu_partition=NAME`, `gpu_qos=NAME`, `public=on`, `scope=all`, `index=off`, `carry=auto`, `untested=keep`, `--cn`); `/nanolize stop` stops leftover runs, and `/nanolize-run` and `/simplify-code` are the other two skills. Started from Antigravity CLI, the job's runners default to `agent=agy`, which launches fresh isolated headless `agy` sessions through `nanolize.runners.agy_author`, `agy_controller`, and `agy_role` (default model `gemini-4-neon`, effort `xhigh`), each with an isolated temporary `HOME`, an access-token-only login copy, and a locked-down non-delegating agent profile (`inheritMcp: false`, `inheritCustomizations: false`). They use `bwrap` when available (or `"sandbox": "none"` when explicitly configured). To remove the global plugin, run `agy plugin uninstall nanolize`.
 
+### Install as a DeepSeek Harness plugin
+
+The [.dsh-plugin](../.dsh-plugin/README.md) directory is a DeepSeek Harness (dsh) bundle, `dsh-nanolize`, carrying the same four skills (`nanolize`, `nanolize-run`, `nanolize-product`, `simplify-code`) and the `nanolize` MCP server. Checked with dsh 0.4.0-rc.1.
+
+1. Install the matching Python runtime, so that `nanolize` is on the `PATH` dsh starts with:
+
+   ```bash
+   uv tool install --python 3.12 git+https://github.com/NVlabs/nanolize.git
+   ```
+
+2. Add the bundle to the profile (replace `main` with a commit hash to pin a release; `path:` names the package directory inside this repository):
+
+   ```bash
+   dsh plugin --profile web add 'git+https://github.com/NVlabs/nanolize.git#main&path:/.dsh-plugin'
+   ```
+
+   From a checkout of this repository, `dsh plugin --profile web add "file:$PWD/.dsh-plugin"` installs the working copy. `dsh plugin add` installs the package and enables the bundle in the profile's `dsh.profile.bundles`; restart the profile afterwards.
+
+3. In a dsh conversation started next to the repository, type `/nanolize tqdm` with the same options as above, or let the `skill` tool load a skill whose description matches the task. The plugin's tools are `mcp__nanolize__*`: the MCP server row uses on-demand tool loading (the agent calls `mcp__nanolize__load_tools` first) and a 30-minute call timeout. The `headless` profile has no MCP manager, so there the bundle adds the skills only.
+
+The plugin checks `nanolize --version` when it loads and prints a warning with the install command when the command is missing or is not nanolize 1.2. The plugin's own version, independent of nanolize's, is the bundle's semver.
+
 ## Product mode: a run held to the video a repository renders
 
 For a repository whose purpose is to render a video (a film made by code, an animation, a visualization), type `$nanolize <folder> product=video`, optionally with `render="<command>"`, `accept=visual|exact` and `sizes=one|all`. It is a run of another kind, and a run without the option is what it always was:

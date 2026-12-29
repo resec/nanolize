@@ -53,6 +53,8 @@ def extract_plugin(archive_path, destination):
                     "package.json", ".pi/extensions/nanolize.ts",
                     ".codex-plugin/plugin.json", ".codex-plugin/mcp.json",
                     ".claude-plugin/plugin.json", "nanolize/skills/simplify-code/SKILL.md",
+                    ".dsh-plugin/package.json", ".dsh-plugin/index.js", ".dsh-plugin/cordis.patch.yml",
+                    ".dsh-plugin/skills/simplify-code/SKILL.md",
                     "scripts/plugin_mcp_launcher.py", "LICENSE"}
         if not required <= names:
             raise ValueError("Plugin archive is missing required metadata, skills or launcher")

@@ -281,6 +281,10 @@ codex plugin add nanolize@nanolize
 # Gemini / Antigravity CLI — invoke with: /nanolize path/to/repo [product=video]
 agy plugin install https://github.com/NVlabs/nanolize.git
 
+# DeepSeek Harness (dsh 0.4.0-rc.1 or later) plugin — invoke with: /nanolize path/to/repo [product=video]
+# (replace main with a commit hash to pin a release; the nanolize runtime must be on dsh's PATH)
+dsh plugin --profile web add 'git+https://github.com/NVlabs/nanolize.git#main&path:/.dsh-plugin'
+
 # Any other MCP client
 nanolize serve
 

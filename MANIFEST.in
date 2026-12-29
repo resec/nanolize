@@ -4,9 +4,10 @@ recursive-include nano-skill *.md
 include nano-code2video/README.md
 recursive-include nano-code2video/skill *.md *.cjs *.yaml
 recursive-include .antigravity-plugin *.json
-recursive-include .pi *.ts
-recursive-include .claude-plugin *.json
 recursive-include .codex-plugin *.json
+recursive-include .claude-plugin *.json
+recursive-include .dsh-plugin *.js *.json *.yml *.md *.yaml
+recursive-include .pi *.ts
 recursive-include scripts *.py
 recursive-include docs *.md *.png *.html *.py *.json *.jsonl *.yaml *.cpp *.c *.h *.sh *.gif *.mjs *.svg *.woff2 *.txt .gitignore
 include .agents/plugins/marketplace.json
