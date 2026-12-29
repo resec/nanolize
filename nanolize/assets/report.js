@@ -13,6 +13,13 @@
   }
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
+  // A phrase of the report in the page's language: NanolizeI18n.T when the page carries the runtime (English is
+  // the key and the fallback), else the English template with its {name} slots filled.
+  const say = (text, values) => {
+    const i18n = typeof NanolizeI18n !== "undefined" ? NanolizeI18n : null;
+    if (i18n && typeof i18n.T === "function") return i18n.T(text, values);
+    return values ? text.replace(/\{(\w+)\}/g, (slot, key) => Object.prototype.hasOwnProperty.call(values, key) ? String(values[key]) : slot) : text;
+  };
   // carried: kept code (every file of the capability is the original's in every candidate): no missing or failed obligation.
   const statuses = {verified:"Tested checks passed",partial:"Partly verified",failed:"Failed",unknown:"Not verified",retired:"Out of scope",
     carried:"Kept as the original's"};
@@ -28,6 +35,8 @@
   const SOURCE_STATEMENT="The author could read the original's source of every checked capability. A passing check shows that the behavior was kept, not that it was written without sight of the original.";
   const callKinds={initial:"First implementation",implement:"Implementation",repair:"Repair",optimize:"Size optimization",performance:"Performance repair"};
   const plural=(n,one,many)=>n+" "+(n===1?one:many);
+  // A counted noun in the page's language: "{n} distinct file" / "{n} distinct files" (Chinese: one form with {n}).
+  const counted=(n,one,many)=>say(n===1?"{n} "+one:"{n} "+many,{n});
   function sourceAccess(summary) {
     const consulted=summary?.source_consulted, told=finite(summary?.assertion_values?.cases) && summary.assertion_values.cases>0 ? summary.assertion_values.cases : 0;
     const differed=finite(summary?.assertion_values?.output_differences) && summary.assertion_values.output_differences>0 ? summary.assertion_values.output_differences : 0;
@@ -38,34 +47,35 @@
     const note=[];
     if(calls) {
       // Each job lends from the same original: its distinct files are counted for it alone, never added to the other's.
-      const distinct=[finite(consulted.files)&&consulted.files>0?plural(consulted.files,"distinct file","distinct files")+" in this job":"",
-        finite(consulted.draft_files)&&consulted.draft_files>0?plural(consulted.draft_files,"distinct file","distinct files")+" in the draft job":""].filter(Boolean);
-      note.push(plural(calls,"author call was","author calls were")+" lent original files"+(distinct.length?" ("+distinct.join(", ")+")":"")+".");
-      if(draft)note.push(plural(draft,"of them is a call","of them are calls")+" of the draft job, which wrote the first implementation this job imported.");
+      const distinct=[finite(consulted.files)&&consulted.files>0?say("{count} in this job",{count:counted(consulted.files,"distinct file","distinct files")}):"",
+        finite(consulted.draft_files)&&consulted.draft_files>0?say("{count} in the draft job",{count:counted(consulted.draft_files,"distinct file","distinct files")}):""].filter(Boolean);
+      note.push(say("{calls} lent original files{distinct}.",{calls:counted(calls,"author call was","author calls were"),distinct:distinct.length?" ("+distinct.join(", ")+")":""}));
+      if(draft)note.push(say("{calls} of the draft job, which wrote the first implementation this job imported.",{calls:counted(draft,"of them is a call","of them are calls")}));
       // Counted call by call: a file lent to several calls is lent, and may be opened, in each.
-      if(known.length)note.push("Counted call by call, the sessions opened "+known.reduce((sum,call)=>sum+call.opened,0)+" of "+known.reduce((sum,call)=>sum+call.files,0)+" files lent"+(unknown?" in the "+plural(known.length,"call","calls")+" whose runner reports it":"")+".");
-      if(unknown)note.push("For "+plural(unknown,"call","calls")+" the number of files opened is not available: the runner does not report it.");
-      if(finite(consulted.calls_not_listed)&&consulted.calls_not_listed>0)note.push(plural(consulted.calls_not_listed,"later call is","later calls are")+" counted and not listed.");
+      if(known.length)note.push(say("Counted call by call, the sessions opened {opened} of {lent} files lent{scope}.",{opened:known.reduce((sum,call)=>sum+call.opened,0),lent:known.reduce((sum,call)=>sum+call.files,0),
+        scope:unknown?say(" in the {calls} whose runner reports it",{calls:counted(known.length,"call","calls")}):""}));
+      if(unknown)note.push(say("For {calls} the number of files opened is not available: the runner does not report it.",{calls:counted(unknown,"call","calls")}));
+      if(finite(consulted.calls_not_listed)&&consulted.calls_not_listed>0)note.push(say("{calls} counted and not listed.",{calls:counted(consulted.calls_not_listed,"later call is","later calls are")}));
     }
-    if(told)note.push("Repair calls were told what the failed assertions of "+plural(told,"failing case","failing cases")+" compared.");
-    if(differed)note.push("Repair calls were told the first line in which the output of "+plural(differed,"failed check","failed checks")+" differed from the original's.");
-    return {statement:SOURCE_STATEMENT,note:note.join(" "),
-      calls:listed.map((call,index)=>({number:index+1,job:call.job==="draft"?"Draft job":"This job",kind:callKinds[call.mode] || (typeof call.mode==="string"?call.mode.replaceAll("_"," "):"Author call"),
-        files:call.files,omitted:finite(call.omitted)?call.omitted:0,opened:finite(call.opened)?String(call.opened):"Not available",
-        overlap:finite(call.overlap_percent)?Math.round(call.overlap_percent)+"%":"Not measured"})),draft:draft>0};
+    if(told)note.push(say("Repair calls were told what the failed assertions of {cases} compared.",{cases:counted(told,"failing case","failing cases")}));
+    if(differed)note.push(say("Repair calls were told the first line in which the output of {checks} differed from the original's.",{checks:counted(differed,"failed check","failed checks")}));
+    return {statement:say(SOURCE_STATEMENT),note:note.join(" "),
+      calls:listed.map((call,index)=>({number:index+1,job:call.job==="draft"?say("Draft job"):say("This job"),kind:say(callKinds[call.mode] || (typeof call.mode==="string"?call.mode.replaceAll("_"," "):"Author call")),
+        files:call.files,omitted:finite(call.omitted)?call.omitted:0,opened:finite(call.opened)?String(call.opened):say("Not available"),
+        overlap:finite(call.overlap_percent)?Math.round(call.overlap_percent)+"%":say("Not measured")})),draft:draft>0};
   }
   // How much of the delivered code repeats the original line for line (summary.original_overlap), and
   // the two values the job marked by. They are marks to read the numbers against: only a job whose
   // owner turned the refusal on (refused_saves) could send files back for them.
   function overlapText(overlap) {
     if(!overlap || !finite(overlap.compared_lines) || !finite(overlap.percent))return "";
-    const marks=[finite(overlap.mark_percent)?overlap.mark_percent+"% of the whole":"",
-      finite(overlap.mark_function_percent)?overlap.mark_function_percent+"% of a function of "+(finite(overlap.function_lines)?overlap.function_lines:"several")+" compared lines or more":""].filter(Boolean);
-    const whole=overlap.percent+"% of the "+overlap.compared_lines.toLocaleString("en-US")+" compared lines of the delivered code repeat the original line for line"
-      +(finite(overlap.mark_percent)?(overlap.percent>overlap.mark_percent?", above the mark of "+overlap.mark_percent+"%":", within the mark of "+overlap.mark_percent+"%"):"")+".";
-    const functions=finite(overlap.mark_function_percent)?" "+(overlap.functions_marked>0?plural(overlap.functions_marked,"function repeats","functions repeat"):"No function repeats")+" the original by more than "+overlap.mark_function_percent+"%.":"";
-    const rule=marks.length?" The marks ("+marks.join("; ")+") "+(overlap.refused_saves?"were limits in this job: a save over them could be sent back to its author to be written again, a file a limited number of times.":"are thresholds for reading these numbers: no save was refused for them."):"";
-    return whole+functions+rule+" Compared are function bodies and other statements, not signatures, imports, comments or docstrings; renamed variables escape the comparison.";
+    const marks=[finite(overlap.mark_percent)?say("{mark}% of the whole",{mark:overlap.mark_percent}):"",
+      finite(overlap.mark_function_percent)?say("{mark}% of a function of {lines} compared lines or more",{mark:overlap.mark_function_percent,lines:finite(overlap.function_lines)?overlap.function_lines:say("several")}):""].filter(Boolean);
+    const whole=say("{percent}% of the {lines} compared lines of the delivered code repeat the original line for line{mark}.",{percent:overlap.percent,lines:overlap.compared_lines.toLocaleString("en-US"),
+      mark:finite(overlap.mark_percent)?(overlap.percent>overlap.mark_percent?say(", above the mark of {mark}%",{mark:overlap.mark_percent}):say(", within the mark of {mark}%",{mark:overlap.mark_percent})):""});
+    const functions=finite(overlap.mark_function_percent)?say(" {repeats} the original by more than {mark}%.",{repeats:overlap.functions_marked>0?counted(overlap.functions_marked,"function repeats","functions repeat"):say("No function repeats"),mark:overlap.mark_function_percent}):"";
+    const rule=marks.length?say(" The marks ({marks}) {rule}.",{marks:marks.join("; "),rule:overlap.refused_saves?say("were limits in this job: a save over them could be sent back to its author to be written again, a file a limited number of times"):say("are thresholds for reading these numbers: no save was refused for them")}):"";
+    return whole+functions+rule+say(" Compared are function bodies and other statements, not signatures, imports, comments or docstrings; renamed variables escape the comparison.");
   }
   // The block of a report's overall section that says what the author read of the original: the
   // statement, what the job recorded call by call and the overlap. Built with the page's element
@@ -73,12 +83,12 @@
   function consultedBlock(make,summary) {
     const access=sourceAccess(summary);
     const consulted=make("div");consulted.id="report-source-consulted";
-    consulted.append(make("strong","What the author could read of the original"),make("p",access.statement));
+    consulted.append(make("strong",say("What the author could read of the original")),make("p",access.statement));
     if(access.note)consulted.append(make("p",access.note));
     if(access.calls.length) {
       const disclosure=make("details",null,"report-check-disclosure"),table=make("table",null,"effort-table");
-      disclosure.append(make("summary","Show what each of "+access.calls.length+" author calls was lent"));
-      const columns=["Call",...(access.draft?["Job"]:[]),"Kind","Files lent","Cut by a limit","Opened","Overlap after the call"];
+      disclosure.append(make("summary",say("Show what each of {n} author calls was lent",{n:access.calls.length})));
+      const columns=[say("Call"),...(access.draft?[say("Job")]:[]),say("Kind"),say("Files lent"),say("Cut by a limit"),say("Opened"),say("Overlap after the call")];
       const head=make("thead"),top=make("tr");for(const label of columns){const th=make("th",label);th.scope="col";top.append(th);}head.append(top);table.append(head);
       const body=make("tbody");
       for(const call of access.calls) {
@@ -91,12 +101,12 @@
     }
     const repeated=overlapText(summary?.original_overlap);
     if(repeated) {
-      consulted.append(make("strong","Overlap with the original"),make("p",repeated));
+      consulted.append(make("strong",say("Overlap with the original")),make("p",repeated));
       const marked=summary?.original_overlap.marked_functions || [];
       if(marked.length) {
         const disclosure=make("details",null,"report-check-disclosure"),list=make("ul");
-        disclosure.append(make("summary","Show "+plural(marked.length,"function","functions")+" over the mark for one function"));
-        for(const item of marked)list.append(make("li",item.path+" · "+item.function+": "+item.percent+"% of "+plural(item.lines,"compared line","compared lines")));
+        disclosure.append(make("summary",say("Show {functions} over the mark for one function",{functions:counted(marked.length,"function","functions")})));
+        for(const item of marked)list.append(make("li",say("{path} · {function}: {percent}% of {lines}",{path:item.path,function:item.function,percent:item.percent,lines:counted(item.lines,"compared line","compared lines")})));
         disclosure.append(list);consulted.append(disclosure);
       }
     }
@@ -111,10 +121,10 @@
   // What the missing index cost that check (structure_index.without_index: names of its classes): the
   // classes it did not make, and the ones it made from the import table alone. "" where none is named.
   function withoutIndexText(cost) {
-    const named=value=>[...new Set(Array.isArray(value)?value.filter(name=>typeof name==="string"&&Object.hasOwn(scopeClassLabels,name)):[])].map(name=>scopeClassLabels[name]);
+    const named=value=>[...new Set(Array.isArray(value)?value.filter(name=>typeof name==="string"&&Object.hasOwn(scopeClassLabels,name)):[])].map(name=>say(scopeClassLabels[name]));
     const missing=named(cost?.missing), reduced=named(cost?.reduced);
-    return (missing.length?"; not checked for want of an index: "+missing.join(", "):"")
-      +(reduced.length?"; checked from the import table alone, which finds less: "+reduced.join(", "):"");
+    return (missing.length?say("; not checked for want of an index: {names}",{names:missing.join(", ")}):"")
+      +(reduced.length?say("; checked from the import table alone, which finds less: {names}",{names:reduced.join(", ")}):"");
   }
   // Whether the job had a structure index (summary.structure_index: a state and the code of a reason,
   // which the delivery read from the job's own records and from nothing its host said). A job that ran
@@ -123,12 +133,10 @@
   // bound job and a report without the record say nothing ("").
   function structureIndexText(record) {
     const state=record?.state, reason=typeof record?.reason==="string"&&/^[a-z][a-z0-9_]*$/.test(record.reason)?record.reason.replaceAll("_"," "):"";
-    if(state==="none")return "This job ran without a structure index"+(reason?" (the index its review had read could no longer be used: "+reason+")":"")
-      +": its scope check was made from the import table alone, and its authors and its controller were told nothing from an index"
-      +withoutIndexText(record.without_index)+".";
-    if(state==="unbound")return "The capability manifest of this job was not bound to the structure index"
-      +(record.reason==="bind_missing"?", although it could have been":reason?" (a bind refuses it: "+reason+")":"")
-      +": its scope check read the index, but the selection page drew no relations between capabilities, and its authors and its controller were told nothing from the index.";
+    if(state==="none")return say("This job ran without a structure index{reason}: its scope check was made from the import table alone, and its authors and its controller were told nothing from an index{cost}.",{
+      reason:reason?say(" (the index its review had read could no longer be used: {reason})",{reason}):"",cost:withoutIndexText(record.without_index)});
+    if(state==="unbound")return say("The capability manifest of this job was not bound to the structure index{note}: its scope check read the index, but the selection page drew no relations between capabilities, and its authors and its controller were told nothing from the index.",{
+      note:record.reason==="bind_missing"?say(", although it could have been"):reason?say(" (a bind refuses it: {reason})",{reason}):""});
     return "";
   }
   // The note a report page shows for it, above the graph; null where there is nothing to say. Built with
@@ -144,8 +152,8 @@
   function scopeDriftText(drift) {
     const count=value=>Number.isInteger(value)&&value>0?value:0, files=count(drift?.files), capabilities=count(drift?.capabilities);
     if(!files||!capabilities)return "";
-    return "The delivered code holds again "+plural(files,"file","files")+" of "+plural(capabilities,"capability","capabilities")
-      +" that the selection left out: this delivery is wider than the scope that was chosen.";
+    return say("The delivered code holds again {files} of {capabilities} that the selection left out: this delivery is wider than the scope that was chosen.",{
+      files:counted(files,"file","files"),capabilities:counted(capabilities,"capability","capabilities")});
   }
   // Its note; null where there is nothing to say.
   function scopeDriftNote(make,summary) {
@@ -163,30 +171,29 @@
   // A measure made after the delivery was decided: it changed no status and no author saw it.
   function replayText(replay) {
     if(!replay)return "";
-    if(replay.status==="off")return "The replay of these tests on the delivered code was switched off by the owner.";
-    if(replay.status!=="completed")return "The replay of these tests on the delivered code could not be made ("+(replay.reason || replay.status)+").";
+    if(replay.status==="off")return say("The replay of these tests on the delivered code was switched off by the owner.");
+    if(replay.status!=="completed")return say("The replay of these tests on the delivered code could not be made ({reason}).",{reason:replay.reason || replay.status});
     const open=replay.summary.public,tied=replay.summary.coupled,again=replay.summary.kept;
-    const criteria=again.tests?" "+again.tests+" are acceptance criteria again: the job's own checks run them, and they are not counted here"
-      +(again.regressed?" ("+again.regressed+" of them, run with a file they share with tests that left, pass no more there)":"")+".":"";
-    const skipped=replay.summary.files_not_replayed?" "+replay.summary.files_not_replayed+" test files hold no test that left and were not run.":"";
-    const closing=" The replay is a measure, not a criterion: it changed no status and no author saw it.";
+    const criteria=again.tests?say(" {n} are acceptance criteria again: the job's own checks run them, and they are not counted here{note}.",{n:again.tests,
+        note:again.regressed?say(" ({n} of them, run with a file they share with tests that left, pass no more there)",{n:again.regressed}):""}):"";
+    const skipped=replay.summary.files_not_replayed?say(" {n} test files hold no test that left and were not run.",{n:replay.summary.files_not_replayed}):"";
+    const closing=say(" The replay is a measure, not a criterion: it changed no status and no author saw it.");
     // Nothing left to ask: every test of these checks is a criterion again or was set aside.
-    if(!open.tests&&!tied.tests)return "No test of these checks was replayed after delivery: none of them left acceptance."+criteria+skipped;
-    const ran="Replayed after delivery on the original and on the delivered code ("+replay.summary.files+" test files, "
-      +replay.summary.cases.original+" cases run on the original and "+replay.summary.cases.candidate+" on the delivered code): ";
+    if(!open.tests&&!tied.tests)return say("No test of these checks was replayed after delivery: none of them left acceptance.{criteria}{skipped}",{criteria,skipped});
+    const ran=say("Replayed after delivery on the original and on the delivered code ({files} test files, {original} cases run on the original and {candidate} on the delivered code): ",{files:replay.summary.files,
+      original:replay.summary.cases.original,candidate:replay.summary.cases.candidate});
     // Tests that pass on the original and whose file's run on the delivered code ended without a result
     // (out of time, not started): nothing was learned of them, and they are no difference.
     const idle=group=>group.original_passed-group.candidate_passed-group.regressed;
-    const unasked=group=>idle(group)>0?" "+idle(group)+" more were not run on the delivered code (their file's run ended without a result), which says nothing of them.":"";
-    const coupled=tied.tests?"Of "+tied.original_passed+" structure-coupled ones that pass on the original, "+tied.regressed+" pass no more, which a rewrite is free to cause."+unasked(tied):"";
+    const unasked=group=>idle(group)>0?say(" {n} more were not run on the delivered code (their file's run ended without a result), which says nothing of them.",{n:idle(group)}):"";
+    const coupled=tied.tests?say("Of {original} structure-coupled ones that pass on the original, {regressed} pass no more, which a rewrite is free to cause.{unasked}",{original:tied.original_passed,regressed:tied.regressed,unasked:unasked(tied)}):"";
     // With the public tests recovered, the group a behaviour difference is read from is empty by construction:
     // say what was measured, so that "0 of 0" does not read as "no difference found".
-    const measured=open.tests?"of "+open.original_passed+" public test functions that pass on the original, "+open.candidate_passed
-        +" pass on the delivered code and "+open.regressed+" do not."+unasked(open)+(coupled?" "+coupled:"")
-      :"no test function that uses only the public interface left acceptance, so this replay can show no behaviour difference. "
-        +"What it measured is the structure-coupled tests. "+coupled;
+    const measured=open.tests?say("of {original} public test functions that pass on the original, {candidate} pass on the delivered code and {regressed} do not.{unasked}{coupled}",{
+        original:open.original_passed,candidate:open.candidate_passed,regressed:open.regressed,unasked:unasked(open),coupled:coupled?" "+coupled:""})
+      :say("no test function that uses only the public interface left acceptance, so this replay can show no behaviour difference. What it measured is the structure-coupled tests. {coupled}",{coupled});
     return ran+measured+criteria+skipped
-      +(replay.summary.files_without_result?" "+replay.summary.files_without_result+" runs ended without a result of their own.":"")+closing;
+      +(replay.summary.files_without_result?say(" {n} runs ended without a result of their own.",{n:replay.summary.files_without_result}):"")+closing;
   }
   // The same for one module, from the counts of each group of its tests (original_replay.view's capabilities):
   // its public tests that left acceptance, or that none did and what the replay ran of the module then.
@@ -194,16 +201,14 @@
     // (A row written before the groups were given is the public group's counts alone.)
     const open=groups.public || groups,tied=groups.coupled || {},again=groups.kept || {};
     const idle=group=>group.original_passed-group.candidate_passed-group.regressed;
-    const unasked=group=>idle(group)>0?" "+idle(group)+" more were not run on the delivered code, which says nothing of them.":"";
-    if(open.tests)return "Replayed after delivery: of "+open.original_passed+" public test functions of this module that pass on the original, "
-        +open.candidate_passed+" pass on the delivered code and "+open.regressed+" do not."+unasked(open);
+    const unasked=group=>idle(group)>0?say(" {n} more were not run on the delivered code, which says nothing of them.",{n:idle(group)}):"";
+    if(open.tests)return say("Replayed after delivery: of {original} public test functions of this module that pass on the original, {candidate} pass on the delivered code and {regressed} do not.{unasked}",{
+        original:open.original_passed,candidate:open.candidate_passed,regressed:open.regressed,unasked:unasked(open)});
     // With the public tests recovered every module read "none left" and nothing else: say what did run.
-    return "Replayed after delivery: no public test function of this module left acceptance, so the replay shows no behaviour difference for it."
-      +(tied.tests?" Of "+tied.original_passed+" structure-coupled ones that pass on the original, "+tied.regressed
-        +" pass no more, which a rewrite is free to cause."+unasked(tied):"")
-      +(again.tests?" "+again.tests+" are acceptance criteria again: the job's own checks run them"
-        +(again.replayed?"; of the "+again.replayed+" that ran here with a file they share with tests that left, "+again.original_passed
-          +" pass on the original and "+again.regressed+" of those pass no more":"")+".":"");
+    return say("Replayed after delivery: no public test function of this module left acceptance, so the replay shows no behaviour difference for it.{tied}{again}",{
+      tied:tied.tests?say(" Of {original} structure-coupled ones that pass on the original, {regressed} pass no more, which a rewrite is free to cause.{unasked}",{original:tied.original_passed,regressed:tied.regressed,unasked:unasked(tied)}):"",
+      again:again.tests?say(" {n} are acceptance criteria again: the job's own checks run them{note}.",{n:again.tests,
+        note:again.replayed?say("; of the {n} that ran here with a file they share with tests that left, {original} pass on the original and {regressed} of those pass no more",{n:again.replayed,original:again.original_passed,regressed:again.regressed}):""}):""});
   }
   // What the performance acceptance of a job measured against the original (summary.performance, from
   // performance_evidence.public): how many designed benchmarks were criteria, how those came out on the
@@ -274,7 +279,7 @@
     command_without_criterion:"no number of the command claim it names is a criterion"};
   function claimReasonText(reason) {
     if(typeof reason!=="string"||!/^[a-z][a-z0-9_]*$/.test(reason))return "";
-    return Object.hasOwn(claimReasons,reason)?claimReasons[reason]:reason.replaceAll("_"," ");
+    return say(Object.hasOwn(claimReasons,reason)?claimReasons[reason]:reason.replaceAll("_"," "));
   }
   // The worst the criteria of a measured claim showed against the original (a claim's outcome).
   const claimOutcomes = {passed:"held its performance",slower:"slower than allowed",error:"raised an error on the delivered code",
@@ -289,7 +294,7 @@
   function claimSourceText(claim) {
     const source=claim?.source&&typeof claim.source==="object"?claim.source:{};
     const quote=typeof source.quote==="string"&&source.quote?"“"+source.quote+"”":"";
-    const place=[typeof source.file==="string"?source.file:"",Number.isInteger(source.line)?"line "+source.line:""].filter(Boolean).join(", ");
+    const place=[typeof source.file==="string"?source.file:"",Number.isInteger(source.line)?say("line {n}",{n:source.line}):""].filter(Boolean).join(", ");
     return quote&&place?quote+" ("+place+")":quote||place;
   }
   // Whether the comparison bound to the delivered code measured a benchmark of the claim (the row's
@@ -305,8 +310,8 @@
   const claimCommandText = claim => claim?.way==="command"&&typeof claim.command==="string"&&/^[a-z0-9][a-z0-9-]{0,39}$/.test(claim.command)
     ?"the project's command "+claim.command:"";
   function claimWayText(claim) {
-    if(claim?.way==="designed")return "by a designed benchmark";
-    return claimCommandText(claim)&&"by "+claimCommandText(claim);
+    if(claim?.way==="designed")return say("by a designed benchmark");
+    return claimCommandText(claim)&&say("by {command}",{command:claimCommandText(claim)});
   }
   // How a claim ended, with its way where the row says one (claimWayText).
   // - Its benchmark was measured on the delivered code: on which device, with how many GPUs (a measurement
@@ -323,29 +328,29 @@
   function claimResultText(claim) {
     const why=claimReasonText(claim?.reason),by=claimWayText(claim);
     if(claim?.status!=="measured") {
-      const said=claim?.excused===true?", said before the job was submitted"
-        :["designed","command","none"].includes(claim?.way)?", though it was to be measured"+(by?" "+by:""):"";
-      return "not measured"+said+(why?": "+why:"");
+      const said=claim?.excused===true?say(", said before the job was submitted")
+        :["designed","command","none"].includes(claim?.way)?say(", though it was to be measured{by}",{by:by?" "+by:""}):"";
+      return say("not measured{said}{why}",{said,why:why?say(": {why}",{why}):""});
     }
     // The language its benchmark files are written in, where the row names one (another than Python), said last.
-    const written=typeof claim.language==="string"&&Object.hasOwn(benchmarkLanguages,claim.language)?"; benchmark in "+benchmarkLanguages[claim.language]:"";
+    const written=typeof claim.language==="string"&&Object.hasOwn(benchmarkLanguages,claim.language)?say("; benchmark in {language}",{language:benchmarkLanguages[claim.language]}):"";
     return claimMeasuredText(claim,why,by)+written;
   }
   function claimMeasuredText(claim,why,by) {
-    const device=claim.device==="gpu"?"GPU":"CPU",idle=claim.criteria===0?"decides nothing"+(why?": "+why:""):"";
+    const device=claim.device==="gpu"?"GPU":"CPU",idle=claim.criteria===0?say("decides nothing{why}",{why:why?say(": {why}",{why}):""}):"";
     if(!claimCompared(claim)) {
       // Why a comparison that ran left its benchmark out: said of the comparison, not of the design (claimReasons).
-      const comparing={no_gpu_available:"no GPU could be had",budget_exhausted:"the job's time ran out before it was measured",
-        export_unavailable:"a tree could not be exported to measure it"};
+      const comparing={no_gpu_available:say("no GPU could be had"),budget_exhausted:say("the job's time ran out before it was measured"),
+        export_unavailable:say("a tree could not be exported to measure it")};
       const left=Object.hasOwn(comparing,claim.uncompared)?comparing[claim.uncompared]:claimReasonText(claim.uncompared);
       // What is frozen: the benchmark designed for the claim, or the figures of the project's command it names.
-      const frozen=claim.way==="designed"?"designed benchmark":claimCommandText(claim) || "benchmark";
-      return frozen+" frozen on "+device+" (timed on the original when the contract was frozen); the delivered code was not measured against it"
-        +(left?": "+left:"")+(idle?"; "+idle:"");
+      const frozen=claim.way==="designed"?say("designed benchmark"):claimCommandText(claim) || say("benchmark");
+      return say("{frozen} frozen on {device} (timed on the original when the contract was frozen); the delivered code was not measured against it{left}{idle}",{
+        frozen,device,left:left?say(": {left}",{left}):"",idle:idle?"; "+idle:""});
     }
     const named=Number.isInteger(claim.claimed_gpus)&&claim.claimed_gpus>0?claim.claimed_gpus:0;
-    const measured="measured"+(by?" "+by:"")+" on "+device+" with "+plural(claim.gpus===1?1:0,"GPU","GPUs")+(named?" — the project names "+named:"");
-    if(Object.hasOwn(claimOutcomes,claim.outcome))return measured+": "+claimOutcomes[claim.outcome];
+    const measured=say("measured{by} on {device} with {gpus}{named}",{by:by?" "+by:"",device,gpus:counted(claim.gpus===1?1:0,"GPU","GPUs"),named:named?say(" — the project names {n}",{n:named}):""});
+    if(Object.hasOwn(claimOutcomes,claim.outcome))return say("{measured}: {outcome}",{measured,outcome:say(claimOutcomes[claim.outcome])});
     return measured+(idle?", "+idle:"");
   }
   // The claims as a table under the sentences: the claim, the project's words where it stands, what is
@@ -355,7 +360,7 @@
   function performanceClaimsBlock(make,performance) {
     const claims=performanceClaims(performance);
     if(!claims.length)return null;
-    const columns=["Claim","The project's words","What is measured","Measurement"];
+    const columns=[say("Claim"),say("The project's words"),say("What is measured"),say("Measurement")];
     const table=make("table",null,"effort-table claims-table"),head=make("thead"),top=make("tr");table.id="report-performance-claims";
     for(const label of columns){const th=make("th",label);th.scope="col";top.append(th);}head.append(top);table.append(head);
     const body=make("tbody");
@@ -377,8 +382,8 @@
   }
   const commandNumbers = row => (Array.isArray(row.numbers)?row.numbers:[])
     .filter(number=>number&&typeof number==="object"&&typeof number.name==="string"&&/^[a-z][a-z0-9_]{0,39}$/.test(number.name));
-  const commandOutcomes = {passed:"within the allowed difference",slower:"worse than allowed",error:"the measurement failed on the delivered code",
-    timed_out:"did not finish within the time limit",inconclusive:"no conclusive measurement"};
+  const commandOutcomes = {passed:()=>say("within the allowed difference"),slower:()=>say("worse than allowed"),error:()=>say("the measurement failed on the delivered code"),
+    timed_out:()=>say("did not finish within the time limit"),inconclusive:()=>say("no conclusive measurement")};
   // Why a command claim is not measured, a number of it is no criterion or a comparison did not decide it, for
   // the codes that a build or a limit of a step gives (performance_commands.REASONS, and what a comparison says
   // of a number): the run page's words (run-dashboard.js, COMMAND_REASONS and COMMAND_OUTCOMES), with "the
@@ -391,7 +396,7 @@
     original_build_failed:"the command's program did not build on the original in this comparison"};
   function commandReasonText(reason) {
     if(typeof reason!=="string"||!/^[a-z][a-z0-9_]{0,63}$/.test(reason))return "";
-    return Object.hasOwn(commandReasons,reason)?commandReasons[reason]:reason.replaceAll("_"," ");
+    return Object.hasOwn(commandReasons,reason)?say(commandReasons[reason]):reason.replaceAll("_"," ");
   }
   // How one number of a command claim ended: what the comparison showed of it (how much worse or better the
   // delivered code's median is, with what it was allowed), that it is no criterion and why (not stable enough on
@@ -401,10 +406,10 @@
     const code=commandReasonText;
     const why=code(number.reason),criterion=number.criterion===true;
     const difference=!finite(number.slower_percent)?"":number.slower_percent>0
-      ?number.slower_percent+"% worse"+(finite(number.tolerance_percent)?" (allowed "+number.tolerance_percent+"%)":""):(-number.slower_percent)+"% better";
-    if(!criterion)return ["no criterion"+(why?": "+why:""),difference].filter(Boolean).join("; ");
-    if(row.compared!==true)return "the delivered code was not measured against it"+(code(row.uncompared)?": "+code(row.uncompared):"");
-    const outcome=Object.hasOwn(commandOutcomes,number.status ?? "")?commandOutcomes[number.status]:"";
+      ?say("{n}% worse{tolerance}",{n:number.slower_percent,tolerance:finite(number.tolerance_percent)?say(" (allowed {n}%)",{n:number.tolerance_percent}):""}):say("{n}% better",{n:-number.slower_percent});
+    if(!criterion)return [say("no criterion{why}",{why:why?": "+why:""}),difference].filter(Boolean).join("; ");
+    if(row.compared!==true)return say("the delivered code was not measured against it{why}",{why:code(row.uncompared)?": "+code(row.uncompared):""});
+    const outcome=Object.hasOwn(commandOutcomes,number.status ?? "")?commandOutcomes[number.status]():"";
     return [outcome+(why&&number.status!=="passed"&&number.status!=="slower"?": "+why:""),difference].filter(Boolean).join("; ");
   }
   // The command claims as a table under the sentences, one row for each number: the claim, what it measures,
@@ -414,15 +419,15 @@
   function performanceCommandsBlock(make,performance) {
     const commands=performanceCommands(performance);
     if(!commands.length)return null;
-    const columns=["Command claim","What is measured","Number","Original","Delivered code","Result"];
+    const columns=[say("Command claim"),say("What is measured"),say("Number"),say("Original"),say("Delivered code"),say("Result")];
     const table=make("table",null,"effort-table claims-table"),head=make("thead"),top=make("tr");table.id="report-performance-commands";
     for(const label of columns){const th=make("th",label);th.scope="col";top.append(th);}head.append(top);table.append(head);
     const body=make("tbody"),figure=value=>finite(value)?String(Math.round(value*1000)/1000):"—";
     for(const claim of commands) {
       const measures=typeof claim.measures==="string"&&claim.measures?claim.measures:"—",numbers=commandNumbers(claim);
       const reason=commandReasonText(claim.reason);
-      const lines=claim.status!=="measured"||!numbers.length?[[claim.id,measures,"—","—","—","not measured"+(reason?": "+reason:"")]]
-        :numbers.map(number=>[claim.id,measures,number.name+" ("+(number.direction==="higher"?"higher":"lower")+" is better)",
+      const lines=claim.status!=="measured"||!numbers.length?[[claim.id,measures,"—","—","—",say("not measured{reason}",{reason:reason?": "+reason:""})]]
+        :numbers.map(number=>[claim.id,measures,say("{name} ({direction} is better)",{name:number.name,direction:number.direction==="higher"?say("higher"):say("lower")}),
             figure(number.original),claim.compared===true?figure(number.candidate):"—",commandResultText(claim,number)]);
       for(const cells of lines) {
         const row=make("tr");row.dataset.claim=claim.id;
@@ -436,122 +441,105 @@
   function performanceText(performance) {
     if(!performance)return "";
     // Nothing was measured and nothing was to be held: the one sentence, and no number of a benchmark or a repair.
-    if(performance.status==="not_declared")return NOT_DECLARED;
-    const whole=value=>finite(value)&&value>0?value:0,some=(n,one,many)=>n+" "+(n===1?one:many);
+    if(performance.status==="not_declared")return say(NOT_DECLARED);
+    const whole=value=>finite(value)&&value>0?value:0,some=counted;
+    const comma=list=>list.join(say(", ")),joined=list=>list.length<2?list.join(""):list.slice(0,-1).join(say(", "))+say(" and ")+list.at(-1);
     // The numbers of the command claims are benchmarks of the summary's counts and no designer's: said apart.
     const commands=performanceCommands(performance),printed=commands.flatMap(commandNumbers),steady=printed.filter(number=>number.criterion===true).length;
     const benchmarks=Math.max(0,whole(performance.benchmarks)-printed.length),criteria=Math.max(0,whole(performance.criteria)-steady);
-    const tolerance=finite(performance.tolerance_percent)?performance.tolerance_percent+"%":"the owner's tolerance";
-    const aside=Object.entries(performance.not_criteria?.by_reason || {}).filter(([,n])=>n>0).map(([reason,n])=>n+" "+reason.replaceAll("_"," ")).join(", ");
-    // A job that measures what the project declares speaks by claim, then of the benchmarks designed for the
-    // claims. What has no criterion is said claim by claim in the table. Three things are counted where a
-    // comparison ran: the claims measured on the delivered code (how many of them with a GPU, how many
-    // deciding nothing), those with a frozen benchmark the delivered code was not measured against, and
-    // those with no benchmark. Where none ran nothing was measured on the delivered code, so only this is
-    // said: how many claims have a frozen benchmark, and how many have none.
+    const tolerance=finite(performance.tolerance_percent)?performance.tolerance_percent+"%":say("the owner's tolerance");
+    const aside=comma(Object.entries(performance.not_criteria?.by_reason || {}).filter(([,n])=>n>0).map(([reason,n])=>say("{n} {reason}",{n,reason:reason.replaceAll("_"," ")})));
+    const asideText=aside?say(" Not criteria: {aside}.",{aside}):"";
     const claims=performanceClaims(performance),ran=["passed","failed","inconclusive"].includes(performance.status);
     const sentences=[];
     if(claims.length) {
       const frozen=claims.filter(claim=>claim.status==="measured"),none=claims.length-frozen.length;
       const compared=frozen.filter(claimCompared),left=frozen.length-compared.length;
       const beside=[compared.filter(claim=>claim.gpus===1).length,compared.filter(claim=>claim.criteria===0).length];
-      const said=[beside[0]?beside[0]+" with a GPU":"",beside[1]?beside[1]+" deciding nothing":""].filter(Boolean).join(", ");
-      const counted=ran?[compared.length+" measured on the delivered code"+(said?" ("+said+")":""),
-          left?left+" with a frozen benchmark that was not measured on the delivered code":"",none?none+" with no benchmark":""].filter(Boolean)
-        :[frozen.length+(frozen.length===1?" has":" have")+" a frozen benchmark",none+(none===1?" has":" have")+" none"];
-      // Whether a benchmark was to be designed for any claim: for one whose way is "designed", and for one whose
-      // row does not say its way (a job from before rows said it), since one may have been.
+      const said=comma([beside[0]?say("{n} with a GPU",{n:beside[0]}):"",beside[1]?say("{n} deciding nothing",{n:beside[1]}):""].filter(Boolean));
+      const counted=ran?[say("{n} measured on the delivered code{said}",{n:compared.length,said:said?" ("+said+")":""}),
+          left?say("{n} with a frozen benchmark that was not measured on the delivered code",{n:left}):"",none?say("{n} with no benchmark",{n:none}):""].filter(Boolean)
+        :[frozen.length===1?say("{n} has a frozen benchmark",{n:frozen.length}):say("{n} have a frozen benchmark",{n:frozen.length}),
+          none===1?say("{n} has none",{n:none}):say("{n} have none",{n:none})];
       const designing=claims.some(claim=>!["command","none"].includes(claim.way));
-      sentences.push("The project declares "+some(claims.length,"performance claim","performance claims")+": "
-        +[counted.slice(0,-1).join(", "),counted.at(-1)].filter(Boolean).join(" and ")+".",
-        benchmarks?criteria+" of "+some(benchmarks,"benchmark designed for them","benchmarks designed for them")
-          +(criteria===1?" was a criterion":" were criteria")+" (one only after it noticed an artificial slowdown of its claim's capability)."
-          +(aside?" Not criteria: "+aside+".":"")
-        // Where the design of the benchmarks did not run to its end (a claim's row says so) none was designed,
-        // which is another thing than "none was accepted". By the claims, whatever the delivered candidate's
-        // record gives as its reason: a job whose candidate was never accepted has another one there.
-        :claims.some(claim=>claim.reason==="design_not_run")?"The design of the job's benchmarks did not run to its end."
-          // Nor was one accepted or refused where none was to be designed: every claim is measured by a command
-          // of the project, or by nothing. Nothing is said of designed benchmarks then.
-          :designing?"No benchmark designed for them was accepted.":"");
+      sentences.push(say("The project declares {claims}: {counted}.",{claims:some(claims.length,"performance claim","performance claims"),counted:joined(counted)}),
+        benchmarks?say("{criteria} of {benchmarks} {verb} (one only after it noticed an artificial slowdown of its claim's capability).{aside}",{
+            criteria,benchmarks:some(benchmarks,"benchmark designed for them","benchmarks designed for them"),
+            verb:criteria===1?say("was a criterion"):say("were criteria"),aside:asideText})
+        :claims.some(claim=>claim.reason==="design_not_run")?say("The design of the job's benchmarks did not run to its end.")
+          :designing?say("No benchmark designed for them was accepted."):"");
     } else if(benchmarks||!commands.length) {
-      sentences.push(benchmarks?criteria+" of "+some(benchmarks,"designed performance benchmark","designed performance benchmarks")
-          +(criteria===1?" was a criterion":" were criteria")+" (a timed one only after it noticed an artificial slowdown of its leaf)."
-          +(aside?" Not criteria: "+aside+".":"")
-        :"No performance benchmark was designed for the selected leaves.");
+      sentences.push(benchmarks?say("{criteria} of {benchmarks} {verb} (a timed one only after it noticed an artificial slowdown of its leaf).{aside}",{
+            criteria,benchmarks:some(benchmarks,"designed performance benchmark","designed performance benchmarks"),
+            verb:criteria===1?say("was a criterion"):say("were criteria"),aside:asideText})
+        :say("No performance benchmark was designed for the selected leaves."));
       const leaves=performance.leaves;
-      if(leaves&&whole(leaves.without_criteria))sentences.push(some(whole(leaves.measured),"selected leaf has","selected leaves have")+" a criterion and "
-        +whole(leaves.without_criteria)+" have none, so nothing is claimed for those.");
+      if(leaves&&whole(leaves.without_criteria))sentences.push(say("{measured} a criterion and {without} have none, so nothing is claimed for those.",{
+        measured:some(whole(leaves.measured),"selected leaf has","selected leaves have"),without:whole(leaves.without_criteria)}));
     }
-    if(commands.length)sentences.push("The project's own benchmark commands: "+some(commands.length,"command claim","command claims")+" with "
-      +some(printed.length,"number","numbers")+", "+steady+" of them "+(steady===1?"a criterion":"criteria")
-      +" (a number is one only when the original's repeats of the command are steady); each is listed below with the figures of both sides.");
+    if(commands.length)sentences.push(say("The project's own benchmark commands: {commands} with {numbers}, {steady} of them {criterion} (a number is one only when the original's repeats of the command are steady); each is listed below with the figures of both sides.",{
+      commands:some(commands.length,"command claim","command claims"),numbers:some(printed.length,"number","numbers"),steady,
+      criterion:steady===1?say("a criterion"):say("criteria")}));
     // A record of the command claims alone, of code whose behavior comparison left gaps (performance.UNVERIFIED).
     const labelled=performance.behavior==="not_fully_verified";
     if(ran) {
-      const slower=whole(performance.slower),slowest=finite(performance.largest_slower_percent)?" (the slowest by "+performance.largest_slower_percent+"%)":"";
-      sentences.push("Against the original, "+[whole(performance.passed)+" held its performance (a timed benchmark may run "+tolerance+" slower)",
-        slower?slower+" did not, running slower than allowed or doing more counted work"+slowest:"",
-        whole(performance.error)?whole(performance.error)+" raised an error on the delivered code":"",
-        whole(performance.timed_out)?whole(performance.timed_out)+" did not finish within the time limit":"",
-        whole(performance.inconclusive)?whole(performance.inconclusive)+" gave no conclusive measurement":""].filter(Boolean).join(", ")+".");
+      const slower=whole(performance.slower),slowest=finite(performance.largest_slower_percent)?say(" (the slowest by {n}%)",{n:performance.largest_slower_percent}):"";
+      sentences.push(say("Against the original, {counted}.",{counted:comma([
+        say("{n} held its performance (a timed benchmark may run {tolerance} slower)",{n:whole(performance.passed),tolerance}),
+        slower?say("{n} did not, running slower than allowed or doing more counted work{slowest}",{n:slower,slowest}):"",
+        whole(performance.error)?say("{n} raised an error on the delivered code",{n:whole(performance.error)}):"",
+        whole(performance.timed_out)?say("{n} did not finish within the time limit",{n:whole(performance.timed_out)}):"",
+        whole(performance.inconclusive)?say("{n} gave no conclusive measurement",{n:whole(performance.inconclusive)}):""].filter(Boolean))}));
       const widened=whole(performance.widened);
-      if(widened)sentences.push("For "+some(widened,"benchmark","benchmarks")+" the allowed difference was widened because two runs of the original differed by more than "+tolerance+".");
-      const rounds=finite(performance.repetitions)?" of up to "+performance.repetitions+" rounds":"";
-      const where=performancePlaces[performance.place];
+      if(widened)sentences.push(say("For {benchmarks} the allowed difference was widened because two runs of the original differed by more than {tolerance}.",{benchmarks:some(widened,"benchmark","benchmarks"),tolerance}));
+      const rounds=finite(performance.repetitions)?say(" of up to {n} rounds",{n:performance.repetitions}):"";
+      const where=performancePlaces[performance.place]?say(performancePlaces[performance.place]):"";
       // A record that names no place (null) measured nothing in a batch: every criterion is a test that counts work.
-      sentences.push(performance.place===null?"Nothing was timed: the criteria are tests that count work, read from the behavior comparison of the delivered code."
-        :where?where+", original and candidate in turns in one batch"+rounds+".":"Original and candidate were measured in turns in one batch"+rounds+".");
+      sentences.push(performance.place===null?say("Nothing was timed: the criteria are tests that count work, read from the behavior comparison of the delivered code.")
+        :where?say("{where}, original and candidate in turns in one batch{rounds}.",{where,rounds}):say("Original and candidate were measured in turns in one batch{rounds}.",{rounds}));
       // The claims whose workload runs on a GPU are measured with one, in a batch of their own: on which models.
       const models=(claims.length||commands.length)&&Array.isArray(performance.gpu_models)?performance.gpu_models.filter(name=>typeof name==="string"&&name):[];
-      if(models.length)sentences.push("The claims measured with a GPU ran in a batch of their own, on "+models.join(", ")+".");
+      if(models.length)sentences.push(say("The claims measured with a GPU ran in a batch of their own, on {models}.",{models:models.join(", ")}));
       // Where the machine held processes up, the processor time decided a timed benchmark and the seconds that passed did not.
       // The benchmarks whose file is of another language than Python, by that language (a job on Python source says none).
       const spoken=performance.languages&&typeof performance.languages==="object"?Object.entries(performance.languages)
-        .filter(([code,n])=>Object.hasOwn(benchmarkLanguages,code)&&Number.isInteger(n)&&n>0).map(([code,n])=>benchmarkLanguages[code]+" ("+n+")"):[];
-      if(spoken.length)sentences.push("Benchmarks written in "+spoken.join(", ")+".");
+        .filter(([code,n])=>Object.hasOwn(benchmarkLanguages,code)&&Number.isInteger(n)&&n>0).map(([code,n])=>say(benchmarkLanguages[code])+" ("+n+")"):[];
+      if(spoken.length)sentences.push(say("Benchmarks written in {list}.",{list:comma(spoken)}));
       const processor=whole(performance.by_processor_time);
-      if(processor)sentences.push("For "+some(processor,"timed criterion","timed criteria")+" the seconds of equal code varied more than "+tolerance
-        +" on that machine, so the processor time decided "+(processor===1?"it":"them")
-        +": there the delivered code is not held to the time it waits (a sleep, a lock, the network, a child process).");
-      if(performance.status==="failed")sentences.push("The delivered code keeps the checked behavior and is slower than the owner allows: a gap of this delivery (performance_not_preserved), not a failure of the job.");
-      if(labelled)sentences.push("Only the project's own benchmark commands were measured, on code whose behavior was not fully verified: "
-        +"their figures are information, and this report does not claim that performance is preserved.");
-      else if(performance.status==="inconclusive")sentences.push("The measurement decided nothing for the inconclusive benchmarks, so this report does not claim that performance is preserved.");
+      if(processor)sentences.push(say("For {criteria} the seconds of equal code varied more than {tolerance} on that machine, so the processor time decided {them}: there the delivered code is not held to the time it waits (a sleep, a lock, the network, a child process).",{
+        criteria:some(processor,"timed criterion","timed criteria"),tolerance,them:processor===1?say("it"):say("them")}));
+      if(performance.status==="failed")sentences.push(say("The delivered code keeps the checked behavior and is slower than the owner allows: a gap of this delivery (performance_not_preserved), not a failure of the job."));
+      if(labelled)sentences.push(say("Only the project's own benchmark commands were measured, on code whose behavior was not fully verified: their figures are information, and this report does not claim that performance is preserved."));
+      else if(performance.status==="inconclusive")sentences.push(say("The measurement decided nothing for the inconclusive benchmarks, so this report does not claim that performance is preserved."));
     // Nothing of what the project declares was owed a measurement (``gap`` null on a status that is not passed): each
     // claim is listed with why, and the delivery has no gap of performance.
-    } else if(performance.gap===null)sentences.push("None of the project's performance claims was to be measured against the delivered code (each is listed with its reason): no gap of this delivery, and this report claims nothing about performance.");
-    else if(performance.status==="no_criteria")sentences.push("Nothing was measured, so this report claims nothing about performance.");
+    } else if(performance.gap===null)sentences.push(say("None of the project's performance claims was to be measured against the delivered code (each is listed with its reason): no gap of this delivery, and this report claims nothing about performance."));
+    else if(performance.status==="no_criteria")sentences.push(say("Nothing was measured, so this report claims nothing about performance."));
     // The design of the job's benchmarks did not run to its end (said above): nothing was frozen to measure against.
-    else if(performance.reason==="design_not_run")sentences.push("Nothing was measured, so this report claims nothing about performance.");
-    else sentences.push("No comparison with the original is bound to the delivered code"+(performance.reason?" ("+performance.reason.replaceAll("_"," ")+")":"")
-      +", so this report claims nothing about performance.");
+    else if(performance.reason==="design_not_run")sentences.push(say("Nothing was measured, so this report claims nothing about performance."));
+    else sentences.push(say("No comparison with the original is bound to the delivered code{reason}, so this report claims nothing about performance.",{reason:performance.reason?say(" ({reason})",{reason:performance.reason.replaceAll("_"," ")}):""}));
     // The delivery's other gap of performance (``gap``, performance_evidence.UNMEASURED), said where it is as the gap
     // of criteria that failed is: something was owed a measurement against the delivered code, and none decided.
     // A summary from before deliveries said their gap has no such key, and reads as it did.
-    if(performance.gap==="performance_not_measured")sentences.push("What was to be measured against the delivered code was not measured, or its "
-      +"measurement decided nothing: a gap of this delivery (performance_not_measured), not a failure of the job.");
+    if(performance.gap==="performance_not_measured")sentences.push(say("What was to be measured against the delivered code was not measured, or its measurement decided nothing: a gap of this delivery (performance_not_measured), not a failure of the job."));
     const repairs=performance.repairs;
-    if(repairs&&whole(repairs.used))sentences.push(repairs.used+" of "+some(whole(repairs.max),"allowed performance repair was","allowed performance repairs were")+" used.");
+    if(repairs&&whole(repairs.used))sentences.push(say("{used} of {max} used.",{used:repairs.used,max:some(whole(repairs.max),"allowed performance repair was","allowed performance repairs were")}));
     const undone=whole(performance.rolled_back_optimizations);
-    if(undone)sentences.push(some(undone,"optimization was","optimizations were")+" undone because a benchmark that had passed failed after it.");
+    if(undone)sentences.push(say("{undone} undone because a benchmark that had passed failed after it.",{undone:some(undone,"optimization was","optimizations were")}));
     return sentences.filter(Boolean).join(" ");
   }
   // The same for one module: how its benchmarks that are criteria came out (a node's performance).
   function modulePerformanceText(counts) {
-    return counts.criteria+(counts.criteria===1?" performance benchmark of this module was a criterion: ":" performance benchmarks of this module were criteria: ")
-      +counts.passed+" held the original's performance, "+counts.slower+" did not (slower than allowed, more counted work, an error or the time limit) and "
-      +counts.inconclusive+" gave no conclusive measurement."
-      // Numbers of the project's own benchmark command that its owner says this module does the work of: counted
-      // here by that declaration alone. One criterion that is such a number, one of several, or several of them.
-      +(Number.isInteger(counts.unverified)&&counts.unverified>0?" "+(counts.criteria===1&&counts.unverified===1?"It is a number"
-          :counts.unverified===1?"1 of them is a number":counts.unverified+" of them are numbers")
-        +" of the project's own benchmark command, counted here because the command's owner names this module: declared, not verified.":"");
+    const head=counts.criteria===1?say("1 performance benchmark of this module was a criterion: "):say("{n} performance benchmarks of this module were criteria: ",{n:counts.criteria});
+    const tail=Number.isInteger(counts.unverified)&&counts.unverified>0?say(" {which} of the project's own benchmark command, counted here because the command's owner names this module: declared, not verified.",{
+        which:counts.criteria===1&&counts.unverified===1?say("It is a number"):counts.unverified===1?say("1 of them is a number"):say("{n} of them are numbers",{n:counts.unverified})}):"";
+    return head+say("{passed} held the original's performance, {slower} did not (slower than allowed, more counted work, an error or the time limit) and {inconclusive} gave no conclusive measurement.",{
+      passed:counts.passed,slower:counts.slower,inconclusive:counts.inconclusive})+tail;
   }
   const codeSize = report => report.summary?.code_size?.metric === "tokens"
-    ? {...report.summary.code_size, label: "Source + configuration tokens", unit: "tokens"}
-    : {...report.summary, label: "Source lines · historical", unit: "lines"};
-  const nodeSize = record => record.tokens?.metric === "source_tokens" ? {...record.tokens, unit: "source tokens"} : {...record.loc, unit: "source lines"};
+    ? {...report.summary.code_size, label: say("Source + configuration tokens"), unit: "tokens"}
+    : {...report.summary, label: say("Source lines · historical"), unit: "lines"};
+  const nodeSize = record => record.tokens?.metric === "source_tokens" ? {...record.tokens, unit: say("source tokens")} : {...record.loc, unit: say("source lines")};
   const outcome = value => typeof value === "string" ? value : value?.status;
   const emptyCounts = () => ({total:0,passed:0,failed:0,inconclusive:0});
   // Evidence categories and counts come from report_attribution.evidence_summary, set on every node by report_site.
@@ -560,17 +548,17 @@
     const evidence=evidenceFor(record);
     // Kept code (the ledger's state carried): the original's files in every candidate, so what no check verified of it
     // is no author's work that went unjudged. Said as that, not as missing coverage.
-    if(record.validation?.status==="carried"&&!record.inherited)return {category:"carried",label:statuses.carried,evidence};
+    if(record.validation?.status==="carried"&&!record.inherited)return {category:"carried",label:say(statuses.carried),evidence};
     if(record.inherited&&evidence.category!=="retired") {
       const owner=record.owner_validation.evidence;
       const available=owner.direct.total+owner.related.total>0||Boolean(record.owner_validation?.executed);
-      return {category:available?"module_context":"no_step_checks",label:available?"Module evidence available":"No step checks",evidence,owner};
+      return {category:available?"module_context":"no_step_checks",label:available?say("Module evidence available"):say("No step checks"),evidence,owner};
     }
-    return {category:evidence.category,label:evidence.category==="unverified"&&evidence.direct.total+evidence.related.total>0?"No conclusive results":evidenceLabels[evidence.category],evidence};
+    return {category:evidence.category,label:evidence.category==="unverified"&&evidence.direct.total+evidence.related.total>0?say("No conclusive results"):say(evidenceLabels[evidence.category]),evidence};
   }
   function reduction(loc) {
-    if (!finite(loc?.before) || !finite(loc?.after)) return "Unmapped";
-    if (!finite(loc.reduction_percent)) return "Not comparable";
+    if (!finite(loc?.before) || !finite(loc?.after)) return say("Unmapped");
+    if (!finite(loc.reduction_percent)) return say("Not comparable");
     const value = loc.reduction_percent;
     return (value >= 0 ? "−" : "+") + Math.abs(value).toFixed(1) + "%";
   }
@@ -585,7 +573,7 @@
         scope:"function_step",coverage:retired?"out_of_scope":"unmapped",
         baseline_status:retired?"out_of_scope":"not_run",candidate_status:retired?"out_of_scope":"not_run",
         evidence:{category:retired?"retired":"unverified",direct:emptyCounts(),related:emptyCounts(),coverage:"not_established",count_unit:"check_records"},
-        checks:[],related_checks:[],blockers:[retired?"This function step is out of scope with its owning module; it has no independent test result.":"No checks are mapped directly to this function step."]}
+        checks:[],related_checks:[],blockers:[retired?say("This function step is out of scope with its owning module; it has no independent test result."):say("No checks are mapped directly to this function step.")]}
         : {...owner.validation,independently_tested:Boolean(owner.validation?.independently_tested)}};
   }
   function unattributedFailures(checks) {
@@ -624,10 +612,9 @@
     const names=new Set();
     for(const check of shownChecks(report))if(check&&check.not_criterion==="fails_in_scope_baseline")names.add(check.name);
     const one=names.size===1;
-    return names.size?(one?"1 retained check fails":names.size+" retained checks fail")+" on the original itself once what the selection removes is taken out, and the delivered code fails "
-      +(one?"it":"them")+" only as the original does there. "
-      +(one?"It is no criterion of this delivery and no passed check: it is a gap of it.":"They are no criteria of this delivery and no passed checks: they are gaps of it.")
-      +" Each such check is marked below with its result as it was observed.":"";
+    if(!names.size)return "";
+    return one?say("1 retained check fails on the original itself once what the selection removes is taken out, and the delivered code fails it only as the original does there. It is no criterion of this delivery and no passed check: it is a gap of it. Each such check is marked below with its result as it was observed.")
+      :say("{n} retained checks fail on the original itself once what the selection removes is taken out, and the delivered code fails them only as the original does there. They are no criteria of this delivery and no passed checks: they are gaps of it. Each such check is marked below with its result as it was observed.",{n:names.size});
   }
   // The block of the overall verification that says so: a heading and the sentence, or nothing.
   function scopeAsideBlock(make,report) {
@@ -639,10 +626,10 @@
   // that the criteria passed, and how many checks are none.
   function behaviorHeadline(report) {
     if((report.summary?.verification_status || "not_recorded")!=="checks_passed")
-      return report.rewrite_progress?.behavior_acceptance==="passed"?"Configured behavior acceptance passed":"Behavior acceptance not established";
+      return report.rewrite_progress?.behavior_acceptance==="passed"?say("Configured behavior acceptance passed"):say("Behavior acceptance not established");
     const aside=checksAside(report);
-    return aside?"Configured behavior checks that are criteria passed ("+aside+(aside===1?" check is no criterion)":" checks are no criteria)")
-      :"Configured behavior checks passed";
+    return aside?(aside===1?say("Configured behavior checks that are criteria passed ({n} check is no criterion)",{n:aside}):say("Configured behavior checks that are criteria passed ({n} checks are no criteria)",{n:aside}))
+      :say("Configured behavior checks passed");
   }
   // Why repair stopped (execution._repair_decision); the best candidate found is delivered.
   const repairStops = {repair_stalled:"Repair stopped after 3 rounds without fewer failing tests.",
@@ -656,11 +643,12 @@
   function repairHistory(progress) {
     // A job with performance acceptance on counts its performance repairs apart; any other job has no such field.
     // Nor is one counted where the project declares no performance: nothing was held, so nothing was to be repaired.
-    const performance=finite(progress.performance_repair_attempts)&&progress.performance_acceptance!=="not_declared"?progress.performance_repair_attempts
-      +(finite(progress.max_performance_repairs)?" of "+progress.max_performance_repairs:"")+" performance repairs · ":"";
-    return progress.repair_attempts+" repair rounds · "+performance+progress.optimization_attempts+" optimization rounds · "+progress.restorations
-      +" accepted-candidate restorations · "+(progress.rejected_attempts||0)+" rejected attempts · "+(progress.failed_optimizations||0)
-      +" reverted optimizations."+(repairStops[progress.stop_reason]?" "+repairStops[progress.stop_reason]:"");
+    const repairs=finite(progress.performance_repair_attempts)&&progress.performance_acceptance!=="not_declared"
+      ? (finite(progress.max_performance_repairs)?say("{n} of {max} performance repairs · ",{n:progress.performance_repair_attempts,max:progress.max_performance_repairs}):say("{n} performance repairs · ",{n:progress.performance_repair_attempts})) : "";
+    return say("{repairs} repair rounds · {performance}{optimizations} optimization rounds · {restorations} accepted-candidate restorations · {rejected} rejected attempts · {reverted} reverted optimizations.{stop}",{
+      repairs:progress.repair_attempts,performance:repairs,optimizations:progress.optimization_attempts,restorations:progress.restorations,
+      rejected:progress.rejected_attempts||0,reverted:progress.failed_optimizations||0,
+      stop:repairStops[progress.stop_reason]?" "+say(repairStops[progress.stop_reason]):""});
   }
   // The report of a product job (report.product, from report_site._product: the delivery's own record of a job
   // that is held to the renders its manifest declares). It has no checks, no comparison of behavior and no
@@ -1290,10 +1278,10 @@
     document.querySelector(".brand-section").textContent="nanolize report";
     document.querySelector(".local-badge").textContent="VERSIONED · READ ONLY";
     document.querySelector(".eyebrow").textContent="PRODUCT MODE · RENDERS AND CODE SIZE";
-    document.getElementById("snapshot-label").textContent="Original "+(binding.original_git_head?.slice(0,10) || "snapshot")+" → candidate "+(binding.candidate_git_head?.slice(0,10) || "snapshot");
+    document.getElementById("snapshot-label").textContent=say("Original {original} → candidate {candidate}",{original:binding.original_git_head?.slice(0,10) || say("snapshot"),candidate:binding.candidate_git_head?.slice(0,10) || say("snapshot")});
     const actions=make("div",null,"report-exports");
     for(const [type,file] of [["json","data.json"],["csv","metrics.csv"]]) {
-      const link=make("a","Download "+type.toUpperCase(),"button");link.href=file;link.download=file;link.dataset.reportExport=type;actions.append(link);
+      const link=make("a",say("Download {format}",{format:type.toUpperCase()}),"button");link.href=file;link.download=file;link.dataset.reportExport=type;actions.append(link);
     }
     document.querySelector(".heading-actions").append(actions);
     const block=productBlock(make,report);
@@ -1329,7 +1317,7 @@
     if (viewNote) viewNote.textContent = "Original structure. Versioned results.";
     document.querySelector(".trust-note p").textContent = "Direct and related check evidence are shown separately. Related passes do not establish that this module was directly tested. Function steps show owning-module evidence as context only.";
     const binding = report.binding || {};
-    $("snapshot-label").textContent = "Original " + (binding.original_git_head?.slice(0,10) || "snapshot") + " → candidate " + (binding.candidate_git_head?.slice(0,10) || "snapshot");
+    $("snapshot-label").textContent = say("Original {original} → candidate {candidate}",{original:binding.original_git_head?.slice(0,10) || say("snapshot"),candidate:binding.candidate_git_head?.slice(0,10) || say("snapshot")});
     const frozenControls = "#scope-core,#scope-all,#reset-button,#export-button,#submit-button,.node-check,#detail-actions button";
     function freezeControls() {
       for (const control of document.querySelectorAll(frozenControls)) control.disabled = true;
@@ -1343,14 +1331,14 @@
     // The report site publishes data.json and metrics.csv next to this page.
     const actions = make("div",null,"report-exports");
     for (const [type,file] of [["json","data.json"],["csv","metrics.csv"]]) {
-      const link = make("a","Download " + type.toUpperCase(),"button");link.href=file;link.download=file;link.dataset.reportExport=type;actions.append(link);
+      const link = make("a",say("Download {format}",{format:type.toUpperCase()}),"button");link.href=file;link.download=file;link.dataset.reportExport=type;actions.append(link);
     }
     document.querySelector(".heading-actions").append(actions);
     const summary = make("section",null,"report-summary");summary.setAttribute("aria-label","nanolize results");
     const measuredSize = codeSize(report);
     const attribution = report.summary.size_attribution;
     if (report.scope) {
-      const scope = make("p", "Scope: " + report.scope.preset + " · " + report.scope.kept.length + " retained · " + report.scope.removed.length + " not retained. Only retained capabilities are assessed.", "report-source-breakdown");
+      const scope = make("p", say("Scope: {preset} · {kept} retained · {removed} not retained. Only retained capabilities are assessed.",{preset:report.scope.preset,kept:report.scope.kept.length,removed:report.scope.removed.length}), "report-source-breakdown");
       summary.append(scope);
     }
     if (attribution) {
@@ -1373,18 +1361,16 @@
       ["Code reduction",reduction(measuredSize),"Measured size; not a proof of feature equivalence"]
     ]) {const card=make("div",null,"report-stat");card.append(make("span",label),make("strong",value),make("p",note));summary.append(card);}
     if (measuredSize.unit === "tokens") {
-      const scope=make("p", "Source tokens: "+lines(measuredSize.source_before)+" → "+lines(measuredSize.source_after)+
-        ". Configuration tokens: "+lines(measuredSize.configuration_before)+" → "+lines(measuredSize.configuration_after)+
-        ". Informational source lines: "+lines(report.summary.before)+" → "+lines(report.summary.after)+"."+
+      const scope=make("p", say("Source tokens: {sb} → {sa}. Configuration tokens: {cb} → {ca}. Informational source lines: {lb} → {la}.",{sb:lines(measuredSize.source_before),sa:lines(measuredSize.source_after),
+          cb:lines(measuredSize.configuration_before),ca:lines(measuredSize.configuration_after),lb:lines(report.summary.before),la:lines(report.summary.after)})+
         // The size without Python comments and docstrings, and how much of each public surface is documented.
-        (measuredSize.code_only ? " Code only, without Python comments and docstrings: "+lines(measuredSize.code_only.before)+" → "+lines(measuredSize.code_only.after)+
-          " tokens. Documented public definitions: "+(finite(measuredSize.documented_percent?.original)?measuredSize.documented_percent.original.toFixed(0)+"%":"unknown")+
-          " → "+(finite(measuredSize.documented_percent?.delivered)?measuredSize.documented_percent.delivered.toFixed(0)+"%":"unknown")+"." : ""), "report-note");
-      if (!measuredSize.complete) scope.append(make("strong", " Incomplete token measurement: these subtotals do not establish a reduction or budget pass."));
+        (measuredSize.code_only ? say(" Code only, without Python comments and docstrings: {cb} → {ca} tokens. Documented public definitions: {ob} → {oa}.",{cb:lines(measuredSize.code_only.before),ca:lines(measuredSize.code_only.after),
+          ob:finite(measuredSize.documented_percent?.original)?measuredSize.documented_percent.original.toFixed(0)+"%":say("unknown"),oa:finite(measuredSize.documented_percent?.delivered)?measuredSize.documented_percent.delivered.toFixed(0)+"%":say("unknown")}) : ""), "report-note");
+      if (!measuredSize.complete) scope.append(make("strong", say(" Incomplete token measurement: these subtotals do not establish a reduction or budget pass.")));
       summary.append(scope);
     }
     const evidenceCard=make("div",null,"report-stat"),totals=make("dl",null,"report-evidence-totals");
-    evidenceCard.append(make("span","Evidence across "+report.nodes.length+" capability nodes"));
+    evidenceCard.append(make("span",say("Evidence across {n} capability nodes",{n:report.nodes.length})));
     for(const [category,label] of Object.entries(evidenceLabels)) {
       const item=make("div");item.append(make("dt",category==="unverified"?"No conclusive verification":label),make("dd",String(report.summary.evidence_counts[category] || 0)));totals.append(item);
     }
@@ -1394,14 +1380,13 @@
     const overallStatus=report.summary.verification_status || "not_recorded";
     const overallLabels={checks_passed:"Recorded checks passed",passed:"Recorded checks passed",regressed:"Regressions observed",regressions_observed:"Regressions observed",failed:"Failed",unverified:"Not verified",not_recorded:"Not recorded"};
     overall.dataset.reportOverallStatus=overallStatus;
-    overall.append(make("strong","Overall verification: "+(overallLabels[overallStatus] || overallStatus.replaceAll("_"," "))),
-      make("p","Unattributed failed checks: "+unattributedFailures(report.summary.unattributed_checks)+". Overall verification is separate from local module badges; checks without a direct module target remain visible under Measurement and verification scope."));
+    overall.append(make("strong",say("Overall verification: {status}",{status:overallLabels[overallStatus]?say(overallLabels[overallStatus]):overallStatus.replaceAll("_"," ")})),
+      make("p",say("Unattributed failed checks: {n}. Overall verification is separate from local module badges; checks without a direct module target remain visible under Measurement and verification scope.",{n:unattributedFailures(report.summary.unattributed_checks)})));
     const checkCoverage=report.summary.check_coverage;
     if(checkCoverage) {
-      overall.append(make("strong","Planned verification checks"),
-        make("p",checkCoverage.passed+" passed · "+checkCoverage.failed+" failed · "+
-          checkCoverage.not_run+" not run or unrecorded · "+checkCoverage.inconclusive+" inconclusive · "+
-          checkCoverage.out_of_scope+" outside acceptance. These counts describe check groups."));
+      overall.append(make("strong",say("Planned verification checks")),
+        make("p",say("{passed} passed · {failed} failed · {not_run} not run or unrecorded · {inconclusive} inconclusive · {out_of_scope} outside acceptance. These counts describe check groups.",{
+          passed:checkCoverage.passed,failed:checkCoverage.failed,not_run:checkCoverage.not_run,inconclusive:checkCoverage.inconclusive,out_of_scope:checkCoverage.out_of_scope})));
     }
     summary.after(overall);
     // Checks set aside because the original fails them too without what the selection removes: said beside the
@@ -1411,25 +1396,25 @@
     if(leaves) {
       const missing=leaves.missing.map(id=>id+" ("+(leaves.why_missing[id] || []).map(code=>code.replaceAll("_"," ")).join(", ")+")");
       const total=leaves.valid.length+leaves.missing.length+leaves.exempted.length;
-      overall.append(make("strong","Leaf test validity: "+leaves.valid.length+" of "+total+" selected leaves have a valid test"+(leaves.strict?" (strict)":"")),
-        make("p",(missing.length?"Without a valid test: "+missing.join("; ")+". ":"")+(leaves.exempted.length?"Owner-exempted, not covered: "+leaves.exempted.join(", ")+". ":"")
-          +"A valid test uses public interfaces, passes and repeats on the original, runs its cases and, where the leaf owns Python functions to knock out, fails by behavior when they are knocked out; passing checks alone are not coverage."));
+      overall.append(make("strong",say("Leaf test validity: {valid} of {total} selected leaves have a valid test{strict}",{valid:leaves.valid.length,total,strict:leaves.strict?say(" (strict)"):""})),
+        make("p",(missing.length?say("Without a valid test: {list}. ",{list:missing.join("; ")}):"")+(leaves.exempted.length?say("Owner-exempted, not covered: {list}. ",{list:leaves.exempted.join(", ")}):"")
+          +say("A valid test uses public interfaces, passes and repeats on the original, runs its cases and, where the leaf owns Python functions to knock out, fails by behavior when they are knocked out; passing checks alone are not coverage.")));
     }
     // What the author could read of the original: one statement for the whole delivery, then what was recorded.
     overall.append(consultedBlock(make,report.summary));
     if(report.summary.original_checks) {
       // Original checks the conversion left out of acceptance, and what a replay of their tests counted.
       const left=report.summary.original_checks;
-      overall.append(make("strong","Original checks left out of acceptance: "+left.checks+" check groups, "+left.tests+" test functions as written"),
-        make("p",left.unverified+" of them were verified by nothing in this run ("+left.public_unverified+" use only the public interface); "
-          +left.kept+" are still criteria, "+left.migrated+" were migrated and "+left.excluded+" were set aside."));
+      overall.append(make("strong",say("Original checks left out of acceptance: {checks} check groups, {tests} test functions as written",{checks:left.checks,tests:left.tests})),
+        make("p",say("{unverified} of them were verified by nothing in this run ({public} use only the public interface); {kept} are still criteria, {migrated} were migrated and {excluded} were set aside.",{
+          unverified:left.unverified,public:left.public_unverified,kept:left.kept,migrated:left.migrated,excluded:left.excluded})));
       const text=replayText(report.summary.original_replay);
       if(text)overall.append(make("p",text));
     }
     if(report.summary.performance) {
       // What the performance acceptance measured against the original: only a job whose owner turned it on has it.
       const measured=report.summary.performance;
-      overall.append(make("strong","Performance against the original: "+(performanceLabels[measured.status] || "not measured")),make("p",performanceText(measured)));
+      overall.append(make("strong",say("Performance against the original: {status}",{status:performanceLabels[measured.status]?say(performanceLabels[measured.status]):say("not measured")})),make("p",performanceText(measured)));
       // A job that measures what the project itself declares lists the project's claims under those sentences.
       const claims=performanceClaimsBlock(make,measured);
       if(claims)overall.append(claims);
@@ -1440,11 +1425,11 @@
     if(report.rewrite_progress) {
       const progress=report.rewrite_progress;
       const behavior=behaviorHeadline(report);
-      const size={met:"Token target met",unmet:"Token target not met",unverified:"Token target not verified"}[progress.size_acceptance] || "Token target not verified";
+      const size={met:say("Token target met"),unmet:say("Token target not met"),unverified:say("Token target not verified")}[progress.size_acceptance] || say("Token target not verified");
       // Between behavior and size, for a job with performance acceptance on: the order of its priorities.
       const speed=performanceAcceptance[progress.performance_acceptance];
-      overall.append(make("strong","Functionality first: "+behavior+(speed?" · "+speed:"")+" · "+size),
-        make("p",repairHistory(progress)+" Local code growth is allowed during repair. The original token target remains unchanged."));
+      overall.append(make("strong",say("Functionality first: {behavior}{speed} · {size}",{behavior,speed:speed?" · "+say(speed):"",size})),
+        make("p",say("{history} Local code growth is allowed during repair. The original token target remains unchanged.",{history:repairHistory(progress)})));
       if(progress.behavior_acceptance==="passed" && progress.size_acceptance==="unmet")overall.append(make("p","The checked candidate is preserved, but the requested compression target was not reached. Passing configured checks is not proof of full equivalence."));
     }
     const toolbar=make("div",null,"report-toolbar"),label=make("label","Highlight evidence "),filter=make("select");filter.id="report-status-filter";
@@ -1458,7 +1443,7 @@
     const methodology=make("details",null,"report-methodology");methodology.id="report-methodology";methodology.append(make("summary","Measurement and verification scope"));
     const notes=make("div");for(const text of report.methodology || [])notes.append(make("p",text));
     const installation=report.installation || {};
-    notes.append(make("h3","Installation"),make("p",(installation.status || "not_run")+" · "+(installation.checks_passed || 0)+" / "+(installation.checks_total || 0)+" checks passed"));
+    notes.append(make("h3",say("Installation")),make("p",say("{status} · {passed} / {total} checks passed",{status:installation.status || "not_run",passed:installation.checks_passed || 0,total:installation.checks_total || 0})));
     if(report.summary.unattributed_checks?.length) {
       notes.append(make("h3","Checks without a direct module target"),make("p","These checks remain recorded evidence; their results are not assigned to individual module badges."));
       checkCards(notes,report.summary.unattributed_checks);
@@ -1470,10 +1455,10 @@
     const overview=make("section",null,"report-outcomes");overview.id="report-outcomes";
     overview.setAttribute("aria-label","Independent experiment outcomes");
     const retained=measuredSize.before>0 && finite(measuredSize.after)
-      ? (100*measuredSize.after/measuredSize.before).toFixed(1)+"% retained" : "Measurement unavailable";
+      ? say("{percent}% retained",{percent:(100*measuredSize.after/measuredSize.before).toFixed(1)}) : say("Measurement unavailable");
     for(const [label,value,note] of [
-      ["Behavior checks",overallLabels[overallStatus] || "Not verified","Installation: "+(report.installation?.status || "not_run").replaceAll("_"," ")],
-      ["Code simplification",reduction(measuredSize),retained]
+      [say("Behavior checks"),overallLabels[overallStatus]?say(overallLabels[overallStatus]):say("Not verified"),say("Installation: {status}",{status:(report.installation?.status || "not_run").replaceAll("_"," ")})],
+      [say("Code simplification"),reduction(measuredSize),retained]
     ]) {
       const card=make("article",null,"report-outcome");
       card.append(make("span",label),make("strong",value),make("p",note));overview.append(card);
@@ -1508,10 +1493,10 @@
         if(row.querySelector(".report-node"))continue;
         const footer=make("div",null,"report-node"),count=make("div",null,"report-node-lines");
         const size=nodeSize(record);
-        count.append(make("span",lines(size.before)+" → "+lines(size.after)+" "+size.unit),make("strong",reduction(size)));
+        count.append(make("span",say("{before} → {after} {unit}",{before:lines(size.before),after:lines(size.after),unit:size.unit})),make("strong",reduction(size)));
         count.title=record.inherited?"Inherited module file scope, not independently measured step code":"Associated files; shared across capabilities, not additive";
-        const e=display.owner || display.evidence,scope=record.inherited?"Module: ":"";
-        const checkCount=make("span",scope+"Direct "+e.direct.total+" · Related "+e.related.total,"report-run");
+        const e=display.owner || display.evidence,scope=record.inherited?say("Module: "):"";
+        const checkCount=make("span",scope+say("Direct {direct} · Related {related}",{direct:e.direct.total,related:e.related.total}),"report-run");
         checkCount.title=record.inherited?"Owning-module check records only; this step has no independent checks.":coverageLabels[e.coverage] || coverageLabels.not_established;
         const badges=make("div",null,"report-node-badges");badges.append(badge(record),checkCount);footer.append(count,badges);row.querySelector(".node-footer").append(footer);
       }
@@ -1522,82 +1507,81 @@
       const ul=make("ul");for(const value of values)ul.append(make("li",typeof value==="string"?value:JSON.stringify(value)));parent.append(ul);
     }
     function executionSummary(parent,validation) {
-      parent.append(make("p",validation.executed?"At least one directly targeted candidate check was executed.":"No directly targeted candidate execution is recorded."));
-      if(validation.baseline_status)parent.append(make("p","Original baseline: "+validation.baseline_status));
-      if(validation.candidate_status)parent.append(make("p","Candidate: "+validation.candidate_status));
+      parent.append(make("p",validation.executed?say("At least one directly targeted candidate check was executed."):say("No directly targeted candidate execution is recorded.")));
+      if(validation.baseline_status)parent.append(make("p",say("Original baseline: {status}",{status:validation.baseline_status})));
+      if(validation.candidate_status)parent.append(make("p",say("Candidate: {status}",{status:validation.candidate_status})));
     }
     function evidenceSummary(parent,record,ownerContext=false) {
       const e=evidenceFor(record);
-      for(const [label,counts] of [["Direct",e.direct],["Related",e.related]])parent.append(make("p",label+" check records: "+counts.total+" total · "+counts.passed+" passed · "+counts.failed+" failed · "+counts.inconclusive+" inconclusive","report-evidence-counts"));
-      parent.append(make("p",coverageLabels[e.coverage] || coverageLabels.not_established,"report-coverage"));
-      if(e.related.total)parent.append(make("p",ownerContext?"Related records concern the owning module’s context; they do not verify this function step.":"Related records provide context; they do not establish a direct pass or failure for this module."));
-      parent.append(make("p","Recorded local validation status: "+(record.validation?.status || "unknown")+" (audit field)","report-audit"));
+      for(const [label,counts] of [[say("Direct"),e.direct],[say("Related"),e.related]])parent.append(make("p",say("{label} check records: {total} total · {passed} passed · {failed} failed · {inconclusive} inconclusive",{label,total:counts.total,passed:counts.passed,failed:counts.failed,inconclusive:counts.inconclusive}),"report-evidence-counts"));
+      parent.append(make("p",coverageLabels[e.coverage]?say(coverageLabels[e.coverage]):say(coverageLabels.not_established),"report-coverage"));
+      if(e.related.total)parent.append(make("p",say(ownerContext?"Related records concern the owning module’s context; they do not verify this function step.":"Related records provide context; they do not establish a direct pass or failure for this module.")));
+      parent.append(make("p",say("Recorded local validation status: {status} (audit field)",{status:record.validation?.status || "unknown"}),"report-audit"));
     }
     function checkCards(parent,checks) {
       if(checks?.length>4) {
         const disclosure=make("details",null,"report-check-disclosure");
-        disclosure.append(make("summary","Show "+checks.length+" check records"));
+        disclosure.append(make("summary",say("Show {n} check records",{n:checks.length})));
         parent.append(disclosure);parent=disclosure;
       }
       for(const check of checks || []) {
         const card=make("article",null,"report-check");card.append(make("h4",check.name));
-        for(const [label,value] of [["Result",check.status],["Reason",check.reason?.replaceAll("_"," ")],["Criterion",notCriterion[check.not_criterion]],["Original baseline",check.baseline_status],["Candidate",check.candidate_status],["Scope",check.scope],["Role",check.role],["Comparison",check.compare]])if(value!=null)card.append(make("p",label+": "+value));
-        const cases=side=>side?Object.entries(side).map(([key,n])=>n+" "+key).join(", "):"none";
-        if(check.baseline_cases||check.candidate_cases)card.append(make("p","Test cases (original → candidate): "+cases(check.baseline_cases)+" → "+cases(check.candidate_cases)));
-        if(check.target_capabilities)card.append(make("p","Direct module targets: "+(check.target_capabilities.join(", ") || "Unattributed")));
-        if(check.capabilities?.length)card.append(make("p","Declared check scope: "+check.capabilities.join(", ")));
-        if(check.attribution)card.append(make("p","Target attribution: "+check.attribution));
-        if(check.evidence_id)card.append(make("p","Evidence: "+check.evidence_id,"report-digest"));
+        for(const [label,value] of [[say("Result"),check.status],[say("Reason"),check.reason?.replaceAll("_"," ")],[say("Criterion"),notCriterion[check.not_criterion]?say(notCriterion[check.not_criterion]):check.not_criterion],[say("Original baseline"),check.baseline_status],[say("Candidate"),check.candidate_status],[say("Scope"),check.scope],[say("Role"),check.role],[say("Comparison"),check.compare]])if(value!=null)card.append(make("p",say("{label}: {value}",{label,value})));
+        const cases=side=>side?Object.entries(side).map(([key,n])=>say("{n} {key}",{n,key})).join(", "):say("none");
+        if(check.baseline_cases||check.candidate_cases)card.append(make("p",say("Test cases (original → candidate): {original} → {candidate}",{original:cases(check.baseline_cases),candidate:cases(check.candidate_cases)})));
+        if(check.target_capabilities)card.append(make("p",say("Direct module targets: {targets}",{targets:check.target_capabilities.join(", ") || say("Unattributed")})));
+        if(check.capabilities?.length)card.append(make("p",say("Declared check scope: {scope}",{scope:check.capabilities.join(", ")})));
+        if(check.attribution)card.append(make("p",say("Target attribution: {value}",{value:check.attribution})));
+        if(check.evidence_id)card.append(make("p",say("Evidence: {value}",{value:check.evidence_id}),"report-digest"));
         parent.append(card);
       }
     }
     function relatedEvidence(fragment,validation,ownerContext) {
       if(!validation.related_checks?.length&&!validation.context)return;
-      const related=section(ownerContext?"Owning module’s related or descendant checks · context only":"Related or descendant checks · not this module’s result");
-      related.append(make("p","These related checks and aggregate results provide context. They do not establish a direct local pass or failure."));
+      const related=section(say(ownerContext?"Owning module’s related or descendant checks · context only":"Related or descendant checks · not this module’s result"));
+      related.append(make("p",say("These related checks and aggregate results provide context. They do not establish a direct local pass or failure.")));
       const context=validation.context;
-      if(context?.status)related.append(make("p","Recorded aggregate (module and descendants): "+(statuses[context.status] || context.status)));
-      if(context?.baseline_status)related.append(make("p","Aggregate original baseline: "+context.baseline_status));
-      if(context?.candidate_status)related.append(make("p","Aggregate candidate: "+context.candidate_status));
+      if(context?.status)related.append(make("p",say("Recorded aggregate (module and descendants): {status}",{status:statuses[context.status]?say(statuses[context.status]):context.status})));
+      if(context?.baseline_status)related.append(make("p",say("Aggregate original baseline: {status}",{status:context.baseline_status})));
+      if(context?.candidate_status)related.append(make("p",say("Aggregate candidate: {status}",{status:context.candidate_status})));
       checkCards(related,validation.related_checks);
       if(context?.blockers?.length)list(related,context.blockers);
       fragment.append(related);
     }
     function renderValidation(record) {
       const fragment=document.createDocumentFragment(),v=record.validation;
-      const direct=section(record.inherited?"Direct checks for this function step":"Direct checks for this module");
+      const direct=section(say(record.inherited?"Direct checks for this function step":"Direct checks for this module"));
       evidenceSummary(direct,record);
       executionSummary(direct,v);
-      if(!v.checks?.length)direct.append(make("p",v.status==="retired"?"This node is out of scope; no independent test result is assigned."
-        :v.status==="carried"?"This node is kept as the original's: no author wrote it, and no check of this run verified it. That is no gap of the delivery."
-        :"No checks are mapped directly; missing coverage is not a pass.","report-empty"));
+      if(!v.checks?.length)direct.append(make("p",v.status==="retired"?say("This node is out of scope; no independent test result is assigned.")
+        :v.status==="carried"?say("This node is kept as the original's: no author wrote it, and no check of this run verified it. That is no gap of the delivery.")
+        :say("No checks are mapped directly; missing coverage is not a pass."),"report-empty"));
       checkCards(direct,v.checks);fragment.append(direct);
-      const limits=section("Local coverage and blockers");list(limits,v.blockers,"No separate local blockers recorded. Results remain limited to the direct checks and configurations.");fragment.append(limits);
+      const limits=section(say("Local coverage and blockers"));list(limits,v.blockers,say("No separate local blockers recorded. Results remain limited to the direct checks and configurations."));fragment.append(limits);
       if(record.original_checks) {
         // The module's original tests: what stayed in acceptance, and what the conversion left out of it.
-        const o=record.original_checks,left=section("Original tests · in acceptance and left out");
-        left.append(make("p","Still in acceptance: "+o.retained_checks+(o.retained_checks===1?" original check group":" original check groups")
-          +(finite(o.retained_cases)?" ("+o.retained_cases.toLocaleString("en-US")+" cases run on the original)":"")+"."),
-          make("p","Left out at conversion: "+o.tests+" test functions as written, "+o.public+" of them using only the public interface. Of these "
-            +o.kept+" are still criteria, "+o.migrated+" were migrated, "+o.excluded+" were set aside and "+o.unverified+" are unverified ("
-            +o.public_unverified+" public)."),
-          make("p","A test function is counted as written (a parametrized one is one); a case is what a run reported. The two are not added up.","report-empty"));
+        const o=record.original_checks,left=section(say("Original tests · in acceptance and left out"));
+        left.append(make("p",say("Still in acceptance: {groups}{cases}.",{groups:o.retained_checks===1?say("1 original check group"):say("{n} original check groups",{n:o.retained_checks}),
+            cases:finite(o.retained_cases)?say(" ({n} cases run on the original)",{n:o.retained_cases.toLocaleString("en-US")}):""})),
+          make("p",say("Left out at conversion: {tests} test functions as written, {public} of them using only the public interface. Of these {kept} are still criteria, {migrated} were migrated, {excluded} were set aside and {unverified} are unverified ({public_unverified} public).",{
+            tests:o.tests,public:o.public,kept:o.kept,migrated:o.migrated,excluded:o.excluded,unverified:o.unverified,public_unverified:o.public_unverified})),
+          make("p",say("A test function is counted as written (a parametrized one is one); a case is what a run reported. The two are not added up."),"report-empty"));
         if(o.replay)left.append(make("p",moduleReplayText(o.replay)));
         fragment.append(left);
       }
       if(record.performance&&!record.inherited) {
         // The module's performance benchmarks against the original (a job with performance acceptance on): counts.
-        const speed=section("Performance against the original");
+        const speed=section(say("Performance against the original"));
         speed.append(make("p",modulePerformanceText(record.performance)),
-          make("p","A benchmark is a criterion once it was shown to depend on this module's code. These counts say nothing of behavior and change no check's result.","report-empty"));
+          make("p",say("A benchmark is a criterion once it was shown to depend on this module's code. These counts say nothing of behavior and change no check's result."),"report-empty"));
         fragment.append(speed);
       }
       if(record.inherited&&record.owner_validation) {
-        const owner=record.owner_validation,context=section("Owning module’s direct checks · context only");
-        context.append(make("p","Evidence source: "+record.owner),make("p","Owning module evidence: "+evidenceDisplay({id:record.owner,validation:owner}).label+". This is not a result for this function step."));
+        const owner=record.owner_validation,context=section(say("Owning module’s direct checks · context only"));
+        context.append(make("p",say("Evidence source: {owner}",{owner:record.owner})),make("p",say("Owning module evidence: {label}. This is not a result for this function step.",{label:evidenceDisplay({id:record.owner,validation:owner}).label})));
         evidenceSummary(context,{id:record.owner,validation:owner},true);
         executionSummary(context,owner);
-        if(!owner.checks?.length)context.append(make("p","No direct checks are recorded for the owning module.","report-empty"));
+        if(!owner.checks?.length)context.append(make("p",say("No direct checks are recorded for the owning module."),"report-empty"));
         checkCards(context,owner.checks);
         if(owner.blockers?.length)list(context,owner.blockers);
         fragment.append(context);relatedEvidence(fragment,owner,true);
@@ -1605,16 +1589,16 @@
       return fragment;
     }
     function renderCode(record) {
-      const fragment=document.createDocumentFragment(),loc=record.loc,size=nodeSize(record),scope=section("Associated code");
-      scope.append(make("strong",lines(size.before)+" → "+lines(size.after)+" "+size.unit+" · "+reduction(size),"report-large"),
-        make("p","Mapping: "+loc.mapping_status),make("p",record.inherited?"These are the owning module’s file counts. This function step has not been independently measured.":"Associated file counts may overlap across capabilities; they are not exclusive implementation sizes and cannot be added together."));
-      if (record.tokens) scope.append(make("p", record.tokens.scope), make("p", "Informational source lines: "+lines(loc.before)+" → "+lines(loc.after)+"."));
-      if(loc.mapping_status!=="mapped")scope.append(make("p","Missing candidate mappings stay unknown. A renamed or absent original path does not imply zero lines.","report-note"));
+      const fragment=document.createDocumentFragment(),loc=record.loc,size=nodeSize(record),scope=section(say("Associated code"));
+      scope.append(make("strong",say("{before} → {after} {unit} · {reduction}",{before:lines(size.before),after:lines(size.after),unit:size.unit,reduction:reduction(size)}),"report-large"),
+        make("p",say("Mapping: {status}",{status:loc.mapping_status})),make("p",say(record.inherited?"These are the owning module’s file counts. This function step has not been independently measured.":"Associated file counts may overlap across capabilities; they are not exclusive implementation sizes and cannot be added together.")));
+      if (record.tokens) scope.append(make("p", record.tokens.scope), make("p", say("Informational source lines: {before} → {after}.",{before:lines(loc.before),after:lines(loc.after)})));
+      if(loc.mapping_status!=="mapped")scope.append(make("p",say("Missing candidate mappings stay unknown. A renamed or absent original path does not imply zero lines."),"report-note"));
       fragment.append(scope);
-      for(const [title,key] of [["Original files","before_files"],["Candidate files","after_files"]]) {
+      for(const [title,key] of [[say("Original files"),"before_files"],[say("Candidate files"),"after_files"]]) {
         const files=section(title),rows=make("ul",null,"report-files");
-        for(const file of loc[key] || []){const li=make("li");li.append(make("code",file.path),make("span",record.tokens ? lines(record.tokens[key]?.find(value=>value.path===file.path)?.tokens)+" tokens · "+lines(file.lines)+" lines" : lines(file.lines)+" lines"));rows.append(li);}
-        if(rows.childElementCount)files.append(rows);else files.append(make("p",key==="after_files"&&!finite(loc.after)?"Unmapped":"No associated files","report-empty"));fragment.append(files);
+        for(const file of loc[key] || []){const li=make("li");li.append(make("code",file.path),make("span",record.tokens ? say("{tokens} tokens · {lines} lines",{tokens:lines(record.tokens[key]?.find(value=>value.path===file.path)?.tokens),lines:lines(file.lines)}) : say("{lines} lines",{lines:lines(file.lines)})));rows.append(li);}
+        if(rows.childElementCount)files.append(rows);else files.append(make("p",key==="after_files"&&!finite(loc.after)?say("Unmapped"):say("No associated files"),"report-empty"));fragment.append(files);
       }
       return fragment;
     }
@@ -1622,11 +1606,11 @@
       freezeControls();const record=mapped.get(view.activeId());if(!record)return;
       detail.dataset.reportNode=record.id;detail.replaceChildren(badge(record));
       if(record.inherited) {
-        const note=make("div",null,"report-note");note.append(make("strong","Inherited code scope · not independently tested"),make("p",record.validation.status==="retired"?"This function step follows its owning module out of scope. Code counts are inherited; owning-module checks are shown separately as context.":"Only code counts are inherited from the owning module. This function step has no direct verification result; owning-module checks are shown separately as context."));
-        const owner=make("button","Inspect owning module","button");owner.type="button";owner.dataset.reportInspect=record.owner;note.append(owner);detail.append(note);
+        const note=make("div",null,"report-note");note.append(make("strong",say("Inherited code scope · not independently tested")),make("p",say(record.validation.status==="retired"?"This function step follows its owning module out of scope. Code counts are inherited; owning-module checks are shown separately as context.":"Only code counts are inherited from the owning module. This function step has no direct verification result; owning-module checks are shown separately as context.")));
+        const owner=make("button",say("Inspect owning module"),"button");owner.type="button";owner.dataset.reportInspect=record.owner;note.append(owner);detail.append(note);
       }
-      const tabs=make("div",null,"report-tabs");tabs.setAttribute("role","group");tabs.setAttribute("aria-label","Report details");
-      for(const [key,text] of [["validation","Verification"],["code","Code"]]) {const button=make("button",text);button.type="button";button.dataset.reportTab=key;button.setAttribute("aria-pressed",String(state.tab===key));tabs.append(button);}
+      const tabs=make("div",null,"report-tabs");tabs.setAttribute("role","group");tabs.setAttribute("aria-label",say("Report details"));
+      for(const [key,text] of [["validation",say("Verification")],["code",say("Code")]]) {const button=make("button",text);button.type="button";button.dataset.reportTab=key;button.setAttribute("aria-pressed",String(state.tab===key));tabs.append(button);}
       detail.append(tabs,state.tab==="code"?renderCode(record):renderValidation(record));
       for(const block of $("detail-content").querySelectorAll(".detail-block")) {
         const title=block.querySelector("h3")?.textContent || "";

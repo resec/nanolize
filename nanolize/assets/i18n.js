@@ -19,7 +19,7 @@
   "use strict";
   const LOCALES = ["en", "zh-CN"];
   const STORAGE_KEY = "nanolize-language";
-  const ATTRS = ["title", "placeholder", "aria-label", "alt"];
+  const ATTRS = ["title", "placeholder", "aria-label", "alt", "data-label", "value"];
   const SKIP = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEXTAREA", "CODE", "PRE"]);
   const DICTS = Object.create(null);
   let locale = "en";
@@ -98,17 +98,22 @@
       if (key === value && has(key)) el.setAttribute(name, T(key));
     }
   }
+  function skipped(node) {
+    if (!node || node.nodeType !== 1) return false;
+    if (SKIP.has(String(node.tagName || "").toUpperCase())) return true;
+    return typeof node.getAttribute === "function" && node.getAttribute("data-no-i18n") !== null;
+  }
   function translateTree(node, win) {
     if (!node || locale !== "zh-CN") return;
     if (node.nodeType === 3) {
+      if (node.parentElement && skipped(node.parentElement)) return;
       const next = translateText(node.nodeValue);
       if (next !== null && next !== node.nodeValue) node.nodeValue = next;
       return;
     }
     if (node.nodeType !== 1 && node.nodeType !== 9 && node.nodeType !== 11) return;
     if (node.nodeType === 1) {
-      if (SKIP.has(String(node.tagName || "").toUpperCase())) return;
-      if (typeof node.getAttribute === "function" && node.getAttribute("data-no-i18n") !== null) return;
+      if (skipped(node)) return;
       translateAttributes(node);
     }
     const children = node.childNodes ? Array.from(node.childNodes) : [];
@@ -129,12 +134,14 @@
       if (locale !== "zh-CN") return;
       for (const mutation of mutations) {
         if (mutation.type === "characterData") translateTree(mutation.target, win);
+        else if (mutation.type === "attributes") translateTree(mutation.target, win);
         else if (mutation.type === "childList") {
           for (const added of Array.from(mutation.addedNodes || [])) translateTree(added, win);
         }
       }
     });
-    observer.observe(doc.body, {childList: true, subtree: true, characterData: true});
+    observer.observe(doc.body, {childList: true, subtree: true, characterData: true,
+      attributes: true, attributeFilter: ATTRS});
     return observer;
   }
 

@@ -101,9 +101,11 @@ class PageLanguageTests(unittest.TestCase):
     def test_run_pages_serve_the_switch_and_the_runtime(self):
         from nanolize import run_dashboard
         self.assertIn("/i18n.js", run_dashboard._ASSETS)
+        self.assertIn("/zh-CN-server.js", run_dashboard._ASSETS)
         for name in ("run-overview.html", "run-dashboard.html"):
             page = (ASSETS / name).read_text(encoding="utf-8")
             self.assertIn('<script src="/i18n.js"></script>', page)
+            self.assertIn('<script src="/zh-CN-server.js"></script>', page)
             self.assertIn('id="language-switch"', page)
 
     def test_review_review_language_rejects_unknown_values_before_anything_runs(self):
@@ -119,6 +121,30 @@ class PageLanguageTests(unittest.TestCase):
         self.assertIn("language", inspect.signature(mcp_server.start_execution_review).parameters)
         options = cli._parser().parse_args(["review", ".", "--capabilities", "c.json", "--state-root", "s", "--cn"])
         self.assertEqual(options.language, "zh-CN")
+
+    def test_report_cli_offers_chinese_and_the_site_keeps_it(self):
+        from unittest.mock import patch
+        from nanolize import cli, report_site
+        parser = cli._parser()
+        self.assertEqual(parser.parse_args(["report", ".", "--verification", "v.json"]).language, "en")
+        self.assertEqual(parser.parse_args(["report", ".", "--verification", "v.json", "--cn"]).language, "zh-CN")
+        plan = {"schema_version": 1, "operation": "capability_plan", "name": "Demo", "capabilities": []}
+        data = {"schema_version": 1, "operation": "nanolize_report", "report_id": "r" * 64, "nodes": []}
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary) / "repo"
+            root.mkdir()
+            with patch("nanolize.report_site._build", return_value=(data, plan, {"note": "x"})):
+                receipt = report_site.write_report_site(root, "v.json", Path(temporary) / "site", language="zh-CN")
+            document = Path(receipt["index_path"]).read_text(encoding="utf-8")
+            self.assertIn('<html lang="zh-CN">', document)
+            self.assertIn("NanolizeI18n.register(dict)", document)
+
+    def test_chinese_content_of_report_selection_and_run_pages(self):
+        if not NODE:
+            self.skipTest("node is not installed")
+        result = subprocess.run([NODE, str(ROOT / "tests" / "zh_content.test.cjs")],
+                                capture_output=True, text=True, timeout=60)
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
 
 
 if __name__ == "__main__":

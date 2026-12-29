@@ -381,6 +381,8 @@ nanolize review /path/to/original --capabilities /path/to/reviewed-capabilities.
   --installation-python /path/to/python --allow-execution --json
 ```
 
+Add `--cn` to `review` to serve its page in Simplified Chinese (the MCP tool takes `language="zh-CN"`). The self-contained pages (selection / review, report, public preview) carry an EN / 中文 switch that remembers the reader's choice, and the run and trajectory pages take the same switch. Page text, the job worker's recorded events and result summaries, the report's methodology and the tool catalog's descriptions are translated for display; the records themselves stay as they were written, and core terms (job, owner, controller, runner, candidate, leaf, token, Submit) stay in English.
+
 Replace `optional-reporting` with a real optional capability ID. `--lock` pins a
 capability; exclusions also account for descendants and dependent modules. The
 review page provides these choices without a mode switch. Choose the desired
@@ -1079,7 +1081,7 @@ nanolize report "$TARGET_REPO" \
   --html "$TARGET_REPO/.nanolize/final-review.html" --json
 ```
 
-If you did not run a fresh installation check, omit `--installation`; the report explicitly records `not_run`. The result page uses the same capability tree and shows the original source size, requested target, measured candidate size, original and candidate check results, retired capabilities, and coverage gaps.
+Add `--cn` to write the report page in Simplified Chinese (a saved page keeps its language, and the reader can switch it). If you did not run a fresh installation check, omit `--installation`; the report explicitly records `not_run`. The result page uses the same capability tree and shows the original source size, requested target, measured candidate size, original and candidate check results, retired capabilities, and coverage gaps.
 
 For a standalone site, add `--site /path/to/new-report-site` and `--mapping /path/to/candidate-mapping.json` to the report command. Then publish or check an asynchronous deployment:
 

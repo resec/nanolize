@@ -567,7 +567,7 @@ def check_installation(path, checks, output=None, python_executable=None, allow_
 def create_run_report(path, verification_path, installation_path=None, output=None, html_output=None,
                       site_output=None, mapping=None, *, auto_repair=True, runner_argv=None,
                       repair_state_root=None, max_attempts=None, job_timeout=7200,
-                      runner_timeout=3600):
+                      runner_timeout=3600, language="en"):
     """Repair completed behavior failures, then render current, bound evidence.
 
     ``auto_repair=False`` renders saved evidence only. Repairs preserve the caller
@@ -580,7 +580,7 @@ def create_run_report(path, verification_path, installation_path=None, output=No
     if installation_path is not None:
         installation_path = Path(installation_path).expanduser().absolute()
     # Reject stale/mismatched records before invoking a runner or creating state.
-    _render_run_report(path, verification_path, installation_path=installation_path)
+    _render_run_report(path, verification_path, installation_path=installation_path, language=language)
     from .standalone_repair import repair_saved_verification
     verified = repair_saved_verification(path, verification_path,
         installation_path=installation_path, auto_repair=auto_repair, allow_execution=True,
@@ -591,7 +591,7 @@ def create_run_report(path, verification_path, installation_path=None, output=No
     changed = Path(candidate).resolve() != Path(path).expanduser().resolve()
     report = _render_run_report(candidate, repair["verification_path"],
         installation_path=repair.get("installation_path"), html_output=html_output,
-        site_output=site_output, mapping=verified.get("repair_mapping") if changed else mapping)
+        site_output=site_output, mapping=verified.get("repair_mapping") if changed else mapping, language=language)
     report["repair"] = repair
     if changed and mapping is not None and not verified.get("repair_mapping"):
         report["limitations"].append("Previous candidate ownership mapping was not reused after repair; unmapped ownership remains unknown.")
@@ -602,7 +602,7 @@ def create_run_report(path, verification_path, installation_path=None, output=No
 
 
 def _render_run_report(path, verification_path, installation_path=None, html_output=None,
-                       site_output=None, mapping=None):
+                       site_output=None, mapping=None, language="en"):
     """Bind saved evidence to the current source, tests and dependencies without executing it."""
     root = Path(path).expanduser().resolve(strict=True)
     verification = _read_record(verification_path)
@@ -658,7 +658,7 @@ def _render_run_report(path, verification_path, installation_path=None, html_out
     if site_output:
         from .report_site import write_report_site
         report["site"] = write_report_site(root, verification, site_output,
-                                           installation=installation, mapping=mapping)
+                                           installation=installation, mapping=mapping, language=language)
     if html_output:
         from .viewer import write_capability_view
         from .report_site import build_report_data
@@ -671,5 +671,6 @@ def _render_run_report(path, verification_path, installation_path=None, html_out
         }
         report["html_path"] = write_capability_view(plan, html_output,
             {**verification, "installation_evidence": summary},
-            report=build_report_data(root, verification, installation=installation, mapping=mapping))
+            report=build_report_data(root, verification, installation=installation, mapping=mapping),
+            language=language)
     return report

@@ -1214,7 +1214,8 @@
   let locale = "en";
   function setLocale(value) { locale = LOCALES.includes(value) ? value : "en"; return locale; }
   function T(template, values) {
-    const chosen = locale === "zh-CN" && Object.hasOwn(ZH, template) ? ZH[template] : template;
+    const chosen = locale !== "zh-CN" ? template : Object.hasOwn(ZH, template) ? ZH[template]
+      : values || typeof NanolizeServerText === "undefined" || !NanolizeServerText ? template : NanolizeServerText.translate(template);
     return values ? chosen.replace(/\{(\w+)\}/g, (slot, key) => Object.hasOwn(values, key) ? String(values[key]) : slot) : chosen;
   }
 
@@ -1755,7 +1756,7 @@
   // execution.FREEZE_INTERRUPTED), which no resume continues. Before, the page said of it what the record said of
   // any worker that is gone, and offered nothing that told the owner to start again.
   function endedText(job) {
-    return job.interrupted === "freeze" ? T("Interrupted during the freeze: the job's worker stopped before the contract was sealed. An interrupted freeze cannot be resumed (the job has no checkpoint yet); start a new job.") : job.error || "";
+    return job.interrupted === "freeze" ? T("Interrupted during the freeze: the job's worker stopped before the contract was sealed. An interrupted freeze cannot be resumed (the job has no checkpoint yet); start a new job.") : T(job.error || "");
   }
   // Why a paused job waits (job.pause, execution._pause), for the stage it stopped in.
   function pauseText(job) {
@@ -1808,7 +1809,7 @@
     }
     if (pause.reason === "owner_hold") return [];  // the owner paused it: nothing stopped the job
     const last = (job.events || [])[(job.events || []).length - 1];
-    const said = last && last.message ? [{label: T("The job's last event"), text: last.message}] : [];
+    const said = last && last.message ? [{label: T("The job's last event"), text: T(last.message)}] : [];
     const found = pause.reason === "scope_failures" ? scopeBaselineItem(((view.progress || {}).freeze || {}).scope_baseline) : null;
     return found ? [{label: found.label, text: found.value}, ...said] : said;
   }
@@ -2131,7 +2132,7 @@
     // A capability the manifest lists as not in this edition and the job's selection keeps (the event
     // dropped_capability_selected, of the job's first events): said where the page lists what is not in the edition.
     const still = (Array.isArray(job && job.events) ? job.events : []).filter(event => event && Array.isArray(event.codes)
-      && event.codes.includes("dropped_capability_selected") && typeof event.message === "string").map(event => event.message.slice(0, 600));
+      && event.codes.includes("dropped_capability_selected") && typeof event.message === "string").map(event => T(event.message.slice(0, 600)));
     if (still.length) out.push(item("note", T("Listed as not in this edition, but selected"), "skipped", {stays: true, plain: true, value: still[0],
       tells: T("The selection keeps capabilities that the manifest lists as not in this edition: they are in it, and the job settles them when its freeze ends")}));
     if (dropped) out.push(item("note", T("Not in this edition"), "skipped", {stays: true, plain: true,
@@ -3193,7 +3194,7 @@
     // Stage 06: what the delivery says of the declared commands (the result's product block, as run_dashboard gives it).
     const result = m.result, said = result.product && typeof result.product === "object" ? result.product : {};
     if (!m.terminal) { out.now = live ? T("Delivering the last good candidate.") : T("Runs when the job finishes."); return out; }
-    out.now = result.summary || endedText(job);
+    out.now = result.summary ? T(result.summary) : endedText(job);
     const judged = outcomeCriteria(view, m);
     out.items.push(item("gate", T("Outcome: {label}", {label: overall(view, m).label}), m.status === "succeeded" ? "done"
       : ["completed_with_gaps", "delivered_with_failures"].includes(m.status) ? "gap" : "failed",
@@ -3288,7 +3289,7 @@
     const timed = Boolean(limits.performance), held = holdsPerformance(limits);
     if (held) out.performance = true;
     const stageEvents = m.events.filter((e, position) => m.event_stages[position] === index);
-    const latest = stageEvents.length ? stageEvents[stageEvents.length - 1].message || "" : "";
+    const latest = stageEvents.length ? T(stageEvents[stageEvents.length - 1].message || "") : "";
     // A product run (view.product): from 02 on its stages show the product's own things (productStage).
     const product = view.product && typeof view.product === "object" ? view.product : null;
     if (product && stage.id !== "discover") return productStage(view, m, index, out, {state, failedHere, later, latest, phase});
@@ -3656,7 +3657,7 @@
       const result = m.result;
       // A controller's delivery is a tool that runs for a while (the report site, the delivery copy, a push).
       if (!m.terminal) { out.now = state === "active" ? T("Delivering the selected candidate.") : T("Runs when the job finishes."); return out; }
-      out.now = result.summary || endedText(job);
+      out.now = result.summary ? T(result.summary) : endedText(job);
       // A criterion that does not hold says why where the record does: observed to fail, or nothing configured to
       // check it (which is a gap of the delivery all the same, and no failure of the code).
       const left = (result.original_checks || {}).summary, speed = result.performance, aside = scopeAside(result);
@@ -4087,7 +4088,7 @@
     const rows = [], events = view.job ? view.job.events : [];
     for (const [position, event] of events.entries())
       rows.push({at: Date.parse(event.time) || 0, time: shortTime(event.time), stage: view.model.event_stages[position],
-        message: event.message || "", phase: event.phase || ""});
+        message: T(event.message || ""), phase: event.phase || ""});
     for (const event of view.events) {
       const stage = event.stage === "scope" ? 1 : 0;  // the host agent records stages 01-02 only
       rows.push({at: Date.parse(event.time) || 0, time: shortTime(event.time), stage,
