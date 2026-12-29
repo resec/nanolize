@@ -69,6 +69,24 @@ class PageLanguageTests(unittest.TestCase):
             document = output.read_text(encoding="utf-8")
             self.assertIn('<html lang="zh-CN">', document)
 
+    def test_a_job_result_page_is_written_in_the_review_language(self):
+        from test_viewer import example_plan
+        from nanolize import execution
+        with tempfile.TemporaryDirectory() as temporary:
+            chinese = Path(temporary) / "zh"
+            chinese.mkdir()
+            execution._result_view({"job_dir": str(chinese), "language": "zh-CN"}, example_plan(), {})
+            document = (chinese / "result.html").read_text(encoding="utf-8")
+            self.assertIn('<html lang="zh-CN">', document)
+            self.assertIn('"Submit \\u5e76\\u542f\\u52a8"', document)  # the dictionary is inlined ASCII-escaped
+        with tempfile.TemporaryDirectory() as temporary:
+            english = Path(temporary) / "en"
+            english.mkdir()
+            execution._result_view({"job_dir": str(english)}, example_plan(), {})
+            document = (english / "result.html").read_text(encoding="utf-8")
+            self.assertIn('<html lang="en">', document)
+            self.assertNotRegex(document, r"[\u4e00-\u9fff]")
+
     def test_chinese_dictionary_covers_viewer_static_texts(self):
         if not NODE:
             self.skipTest("node is not installed")

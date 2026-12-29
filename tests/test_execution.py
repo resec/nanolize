@@ -886,6 +886,17 @@ class ExecutionTests(unittest.TestCase):
             job, config = self.direct_job(controller)
         self.assertEqual(config["runner_argv"][:7], ["codex", "exec", "--json", "--disable", "plugins", "--disable", "apps"])
 
+    def test_the_review_language_reaches_each_job_configuration(self):
+        # A review made in Chinese writes its jobs' result pages and report sites in Chinese; a review
+        # started with no language keeps the English pages.
+        controller = self.controller(language="zh-CN")
+        self.assertEqual(controller._config["language"], "zh-CN")
+        job, config = self.direct_job(controller)
+        self.assertEqual(config["language"], "zh-CN")
+        self.assertEqual(self.controller()._config["language"], "en")
+        with self.assertRaisesRegex(ValueError, "language must be one of"):
+            self.controller(language="fr")
+
     def test_a_large_resource_starts_a_review_and_the_total_limit_refusal_names_the_largest_files(self):
         # Before: a resource over 2 MiB (requests' ext/requests-logo.ai) made the snapshot incomplete
         # and the review refused to start with no word on which file or which limit.

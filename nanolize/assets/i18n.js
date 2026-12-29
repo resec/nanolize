@@ -4,9 +4,10 @@
 /* Page language runtime for nanolize's self-contained pages (viewer, report, selection).
    English is the source text and the lookup key; a locale's dictionary maps each exact string
    to its translation and a missing key falls back to English. The page language is picked per
-   visit: ?lang= first, then the saved choice (localStorage), then the <html lang> the page was
-   written with. A page that carries #language-switch (or [data-language-switch]) gets the
-   English / Chinese control; changing it saves the choice and reloads the page in that language.
+   visit: ?lang= first, then a #lang= fragment, then the saved choice (localStorage), then the
+   <html lang> the page was written with. A page that carries #language-switch (or
+   [data-language-switch]) gets the English / Chinese control; changing it saves the choice and
+   reloads the page with the language in its address.
    While Chinese is shown, text nodes and a few attributes whose whole trimmed value is a key
    are translated as the page renders them (MutationObserver), so scripts that write English
    text still reach the reader in Chinese where a translation exists. */
@@ -71,9 +72,17 @@
       return LOCALES.includes(asked) ? asked : null;
     } catch (_) { return null; }
   }
-  // ?lang= > saved choice > the page's <html lang> > English.
+  function hashLanguage(win) {
+    try {
+      const raw = String(win && win.location ? win.location.hash || "" : "").replace(/^#/, "");
+      if (!raw) return null;
+      const asked = new URLSearchParams(raw).get("lang");
+      return LOCALES.includes(asked) ? asked : null;
+    } catch (_) { return null; }
+  }
+  // ?lang= > #lang= > saved choice > the page's <html lang> > English.
   function resolve(doc, win = root) {
-    const asked = queryLanguage(win);
+    const asked = queryLanguage(win) || hashLanguage(win);
     if (asked) return asked;
     try {
       const saved = storageOf(win) && storageOf(win).getItem(STORAGE_KEY);
@@ -167,15 +176,33 @@
     el.append(make("en", "EN"), make("zh-CN", "\u4e2d\u6587"));
     return el;
   }
+  // Changing the language reloads the page with the chosen language in its address: ?lang= when the
+  // URL already carries one, else a #lang= fragment (static hosts and previews ignore fragments, and
+  // the saved choice in localStorage is not reachable from every preview sandbox). The reload lets
+  // the page scripts redraw every sentence in the chosen language from the start.
   function switchWithReload(value, win = root) {
     const lang = remember(value, win);
     try {
-      const href = win && win.location ? String(win.location.href || "") : "";
+      const location = win && win.location;
+      const href = location ? String(location.href || "") : "";
       if (href) {
         const url = new URL(href);
         if (url.searchParams.has("lang")) {
           url.searchParams.set("lang", lang);
-          win.location.assign(url.toString());
+          if (typeof location.replace === "function") {
+            location.replace(url.toString());
+            return lang;
+          }
+          if (typeof location.assign === "function") {
+            location.assign(url.toString());
+            return lang;
+          }
+        } else {
+          const params = new URLSearchParams(String(url.hash || "").replace(/^#/, ""));
+          params.set("lang", lang);
+          url.hash = params.toString();
+          if (typeof location.replace === "function") location.replace(url.toString());
+          if (typeof location.reload === "function") location.reload();
           return lang;
         }
       }

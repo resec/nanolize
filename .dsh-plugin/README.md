@@ -41,6 +41,9 @@ restart the profile afterwards.
 - **Version check**: on load the plugin runs `nanolize --version` and logs a warning with
   the install command when the command is missing or is not nanolize 1.2. The skills still
   load; the MCP server row refuses to start on a mismatched release.
+- **Language**: pass `language: "zh-CN"` to `start_execution_review` and the review page,
+  the job result page and the report site open in Simplified Chinese (the pages also carry
+  an EN / 中文 switch that remembers the reader's choice).
 
 ## Development
 

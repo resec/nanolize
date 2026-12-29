@@ -1063,7 +1063,7 @@ def start_execution_review(path, manifest_path, state_root, base_ref="HEAD", run
         known_unstable_checks=known_unstable_checks, max_total_tokens=max_total_tokens, carry=carry,
         original_overlap=original_overlap, runner_trial=runner_trial, original_replay=original_replay,
         performance=performance,
-        pair=pair, max_behavior_repairs=max_behavior_repairs)
+        pair=pair, max_behavior_repairs=max_behavior_repairs, language=language)
     # Validate before spawning; nothing runs against the target project here.
     began = time.monotonic()
     controller = ExecutionController(path, manifest_path, Path(state_root) / "jobs",
