@@ -1,0 +1,13 @@
+# nanolize for DeepSeek Harness: the four nanolize skills and the nanolize MCP server.
+- insert:
+    - id: nanolize-skills
+      name: dsh-nanolize
+    - id: mcp-server-nanolize
+      name: '@deepseek-ai/dsh-mcp-manager/server'
+      config:
+        serverName: nanolize
+        transport: stdio
+        command: nanolize
+        args: ['plugin-serve', '--expected-version', '1.2']
+        toolCallTimeoutMs: 1800000
+        toolLoading: on-demand

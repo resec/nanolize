@@ -75,6 +75,9 @@ jobs:
       - name: Check that what each agent reads is the reviewed text
         if: env.ONCE == 'true'
         run: python scripts/sync_prompt_docs.py --check
+      - name: Check that the DeepSeek Harness plugin ships the reviewed skills
+        if: env.ONCE == 'true'
+        run: python scripts/sync_dsh_skills.py --check
       - name: Check Python compilation
         if: env.ONCE == 'true'
         run: python -m compileall -q nanolize tests docs/examples

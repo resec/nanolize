@@ -1,0 +1,32 @@
+{
+  "name": "dsh-nanolize",
+  "version": "0.1.0",
+  "description": "nanolize for DeepSeek Harness: its four skills and the nanolize MCP server",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/NVlabs/nanolize.git",
+    "directory": ".dsh-plugin"
+  },
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "skills",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "dsh": ">=0.4.0-rc.1"
+  }
+}
