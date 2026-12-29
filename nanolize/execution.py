@@ -53,7 +53,7 @@ from .capabilities import (USES, _plan_from_inventory, held_findings, plan_capab
 from .repository import (checkout_root, collect_snapshot, empty_submodules, git_worktree,
                          is_private_state, note_lines, run_git, stops_every_reader, submodule_entries,
                          write_commit_tree)
-from .viewer import write_capability_view
+from .viewer import _language, write_capability_view
 from .execution_backends import (execution_backend as make_backend, normalize_backend, file_lock,
                                  process_identity, process_matches, descendant_identities, terminate_owned_processes,
                                  WORKER_HEARTBEAT, EXITED)
@@ -2365,7 +2365,10 @@ class ExecutionController:
         pair=None,
         max_behavior_repairs=DEFAULT_MAX_BEHAVIOR_REPAIRS,
         scope_check=None,
+        language="en",
     ):
+        # The job's result page and report site are written in the review's language.
+        language = _language(language)
         # What this review was made with, but for its manifest: the same review is made again from it with
         # capabilities its owner keeps as the original's on its page (keeping).
         self._made_with = {name: value for name, value in locals().items() if name not in ("self", "manifest")}
@@ -2546,6 +2549,7 @@ class ExecutionController:
             "installation_checks": declared_installation,
             "installation_python": installation_python,
             "mode": mode,
+            "language": language,
             "scope_policy": "explicit",
             "retain_percent": retain_percent,
             "publish_remote": publish_remote,
@@ -5718,7 +5722,8 @@ def _result_view(config, plan, report, installation=None):
     """The owner's private result page for the delivered candidate, replaced on each delivery."""
     path = Path(config["job_dir"]) / "result.html"
     staging = path.with_name(".result-" + uuid.uuid4().hex + ".html")  # The viewer never overwrites.
-    write_capability_view(plan, staging, {**report, "installation_evidence": _installation_summary(installation or {})})
+    write_capability_view(plan, staging, {**report, "installation_evidence": _installation_summary(installation or {})},
+                          language=config.get("language", "en"))
     staging.replace(path)
     return path
 
@@ -5757,7 +5762,7 @@ def _published_report_site(config, report):
                 or previous.get("manifest_sha256") != _sha256(site / "nanolize-report-site.json")):
             raise ValueError("Saved report site no longer matches this candidate's evidence")
     else:
-        receipt = write_report_site(_job_worktree(config), record, site)
+        receipt = write_report_site(_job_worktree(config), record, site, language=config.get("language", "en"))
         _save(saved, {**receipt, "evidence_sha256": identity, "manifest_sha256": _sha256(site / "nanolize-report-site.json")})
     return site
 
@@ -5829,7 +5834,8 @@ def _deliver_report_site(config, report, installation, mapping_attempt=None, str
             quality = _read(directory / "code-quality.json") if (directory / "code-quality.json").is_file() else None
             receipt = write_report_site(_job_worktree(config), report, site, installation=installed, mapping=mapping,
                                         source_reference=referenced, quality=quality, left_out=left,
-                                        assertion_values=told, draft=draft, structure_index=indexed)
+                                        assertion_values=told, draft=draft, structure_index=indexed,
+                                        language=config.get("language", "en"))
         _save(directory / "report-site.json", {**receipt, "evidence_sha256": identity,
                                                "manifest_sha256": _sha256(site / "nanolize-report-site.json"),
                                                **({"published_site_dir": str(public)} if public else {})})

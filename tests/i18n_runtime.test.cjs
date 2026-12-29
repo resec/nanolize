@@ -47,9 +47,10 @@ assert.equal(api.translateText("Submit & start!"), null);
 assert.equal(api.count(1, "One check", "{n} checks"), "1 项检查");
 assert.equal(api.count(3, "One check", "{n} checks"), "3 项检查");
 
-// Which language a page opens in: ?lang= over the saved choice over the <html lang>.
+// Which language a page opens in: ?lang= over #lang= over the saved choice over the <html lang>.
 const store = {value: null};
-const win = {location: {search: "", href: "http://127.0.0.1:9/", reload() { this.reloads = (this.reloads || 0) + 1; }},
+const win = {location: {search: "", hash: "", href: "http://127.0.0.1:9/", replaced: null,
+    replace(url) { this.replaced = url; }, reload() { this.reloads = (this.reloads || 0) + 1; }},
   localStorage: {getItem: () => store.value, setItem: (_, value) => { store.value = value; }}};
 const doc = {documentElement: {lang: "zh-CN"}};
 assert.equal(api.resolve(doc, win), "zh-CN");
@@ -60,6 +61,14 @@ assert.equal(api.resolve(doc, win), "zh-CN", "?lang= wins over the saved choice"
 win.location.search = "?lang=fr";
 assert.equal(api.resolve(doc, win), "en", "an unknown ?lang= falls back to the saved choice");
 win.location.search = "";
+win.location.hash = "#lang=zh-CN";
+assert.equal(api.resolve(doc, win), "zh-CN", "#lang= in the address wins over the saved choice");
+win.location.search = "?lang=en";
+assert.equal(api.resolve(doc, win), "en", "?lang= wins over #lang=");
+win.location.search = "?lang=fr";
+assert.equal(api.resolve(doc, win), "zh-CN", "an unknown ?lang= falls back to the #lang= fragment");
+win.location.search = "";
+win.location.hash = "";
 
 // The page: text nodes and attributes are translated while the page is Chinese; the switch
 // saves the choice and reloads the page in it.
@@ -90,4 +99,13 @@ assert.equal(win.location.reloads || 0, 0, "clicking the language already shown 
 box.childNodes[0].listeners.click({preventDefault() {}});
 assert.equal(store.value, "en");
 assert.equal(win.location.reloads, 1, "the switch saves the choice and reloads the page");
+assert.match(String(win.location.replaced || ""), /#lang=en$/, "the reload carries the chosen language in the address");
+
+// A URL that already carries ?lang= is replaced with the chosen language; no second reload.
+const queryWin = {location: {search: "?lang=zh-CN", hash: "", href: "http://127.0.0.1:9/page.html?lang=zh-CN",
+    replaced: null, reloads: 0, replace(url) { this.replaced = url; }, reload() { this.reloads += 1; }},
+  localStorage: {getItem: () => null, setItem() {}}};
+api.switchWithReload("en", queryWin);
+assert.equal(queryWin.location.replaced, "http://127.0.0.1:9/page.html?lang=en");
+assert.equal(queryWin.location.reloads, 0, "a ?lang= address is replaced, not reloaded");
 console.log("i18n runtime ok");
